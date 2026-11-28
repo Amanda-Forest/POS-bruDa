@@ -1962,6 +1962,66 @@ const ventes =
 // CHIFFRES DE LA BASE LOCALE
 // ===========================================================
 
+// Mêmes tranches (et même ordre) que les étiquettes du graphique.
+function tranchesGraphique(periode) {
+
+    const maintenant = new Date();
+    const a = maintenant.getFullYear();
+    const m = maintenant.getMonth();
+    const j = maintenant.getDate();
+    const tranche = (debut, fin) => ({ debut: debut.toISOString(), fin: fin.toISOString() });
+
+    if (periode === "annee") {
+        return Array.from({ length: 12 }, (_, i) => tranche(new Date(a, i, 1), new Date(a, i + 1, 1)));
+    }
+
+    if (periode === "6mois") {
+        return Array.from({ length: 6 }, (_, k) => {
+            const i = 5 - k;
+            return tranche(new Date(a, m - i, 1), new Date(a, m - i + 1, 1));
+        });
+    }
+
+    return Array.from({ length: 30 }, (_, k) => {
+        const i = 29 - k;
+        return tranche(new Date(a, m, j - i), new Date(a, m, j - i + 1));
+    });
+
+}
+
+async function mettreAJourGraphiqueDepuisBase(periode) {
+
+    if (!apiDisponible() || !graphiqueVentesInstance) {
+        return false;
+    }
+
+    const graphique = graphiqueVentesInstance;
+
+    try {
+
+        const series = await appeler("ventesParTranche", tranchesGraphique(periode));
+
+        // Le graphique a pu être recréé entre-temps (changement de période).
+        if (graphique !== graphiqueVentesInstance) {
+            return false;
+        }
+
+        graphique.data.datasets[0].data =
+            series.map(x => x.ventesCentimes / 100);
+
+        graphique.update();
+
+        return true;
+
+    } catch (erreur) {
+
+        console.warn("⚠️ Graphique (base) :", erreur.message);
+        return false;
+
+    }
+
+}
+
 function periodesLocales() {
 
     const maintenant = new Date();
@@ -4299,6 +4359,9 @@ function creerGraphiqueVentes() {
         console.log(
             "✅ GRAPH VENTES KREYE AVÈK SIKSÈ."
         );
+
+        // Les montants viennent ensuite de la base (source de vérité).
+        mettreAJourGraphiqueDepuisBase(periode);
 
     }
     catch (erreur) {

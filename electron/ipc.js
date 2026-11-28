@@ -160,6 +160,10 @@ function creerApi(db) {
       return rapports.tableauDeBord(db, connecte(), periodes || {});
     },
 
+    ventesParTranche(tranches) {
+      return rapports.ventesParTranche(db, connecte(), tranches);
+    },
+
     listerClients(options) {
       connecte();
       return clients.listerClients(db, options || {});
@@ -217,5 +221,5 @@ module.exports = { creerApi, METHODES: [
   "lireConfiguration", "modifierConfiguration", "listerProduits", "enregistrerVente", "lireVente", "entreeStock",
   "enregistrerProduitInventaire", "desactiverProduit", "etatSynchro",
   "reinitialiserMotDePasse", "changerRole", "desactiverCompte",
-  "enregistrerPaiementCredit", "soldeClient", "listerClients", "tableauDeBord",
+  "enregistrerPaiementCredit", "soldeClient", "listerClients", "tableauDeBord", "ventesParTranche",
 ] };

@@ -86,4 +86,24 @@ function tableauDeBord(db, acteur, periodes = {}) {
   };
 }
 
-module.exports = { tableauDeBord };
+// Total des ventes par tranche de temps (pour le graphique).
+// tranches = [{ debut, fin }] en ISO, calculées dans le fuseau du poste ; 400 tranches au plus.
+function ventesParTranche(db, acteur, tranches) {
+  if (!acteur || !ROLES_RAPPORTS.has(acteur.role)) {
+    throw new ErreurMetier("PERMISSION_REFUSEE", "Les rapports sont réservés à l'administrateur et au gestionnaire.");
+  }
+  if (!Array.isArray(tranches) || tranches.length === 0 || tranches.length > 400) {
+    throw new ErreurMetier("TRANCHES_INVALIDES", "Entre 1 et 400 tranches de temps.");
+  }
+  const stmt = db.prepare(
+    `SELECT COALESCE(SUM(total_centimes),0) AS ca, COUNT(*) AS n,
+            COALESCE(SUM(total_centimes - taxe_centimes - cout_total_centimes),0) AS benefice
+     FROM ventes WHERE statut = 'VALIDEE' AND cree_le >= ? AND cree_le < ?`
+  );
+  return tranches.map((t, i) => {
+    const r = stmt.get(exigerDate(t?.debut, `tranches[${i}].debut`), exigerDate(t?.fin, `tranches[${i}].fin`));
+    return { ventesCentimes: r.ca, nombreVentes: r.n, beneficeCentimes: r.benefice };
+  });
+}
+
+module.exports = { tableauDeBord, ventesParTranche };

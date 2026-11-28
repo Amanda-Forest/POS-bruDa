@@ -2,7 +2,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const S = require("../venteService");
-const { tableauDeBord } = require("../rapportsService");
+const { tableauDeBord, ventesParTranche } = require("../rapportsService");
 const { ADMIN, CAISSIER, basePrete, nouvelId } = require("./helpers");
 
 const P = { jourDebut: "2000-01-01T00:00:00Z", jourFin: "2100-01-01T00:00:00Z", moisDebut: "2000-01-01T00:00:00Z", moisFin: "2100-01-01T00:00:00Z" };
@@ -39,4 +39,20 @@ test("tableau de bord : refusé au caissier, dates obligatoires", () => {
   const { db } = basePrete();
   assert.throws(() => tableauDeBord(db, CAISSIER, P), { code: "PERMISSION_REFUSEE" });
   assert.throws(() => tableauDeBord(db, ADMIN, { ...P, jourDebut: "hier" }), { code: "DATE_INVALIDE" });
+});
+
+test("graphique : total des ventes par tranche, ventes hors tranche ignorées", () => {
+  const { db, produitId } = basePrete();
+  S.enregistrerVente(db, CAISSIER, { id: nouvelId(), lignes: [{ produitId, quantiteMilli: 3000 }],
+    paiements: [{ mode: "CASH", devise: "HTG", montantCentimes: 11000 }] });
+  const r = ventesParTranche(db, ADMIN, [
+    { debut: "2000-01-01T00:00:00Z", fin: "2000-02-01T00:00:00Z" },
+    { debut: "2000-02-01T00:00:00Z", fin: "2100-01-01T00:00:00Z" },
+  ]);
+  assert.deepEqual(r, [
+    { ventesCentimes: 0, nombreVentes: 0, beneficeCentimes: 0 },
+    { ventesCentimes: 10999, nombreVentes: 1, beneficeCentimes: 10999 - 1000 - 6000 },
+  ]);
+  assert.throws(() => ventesParTranche(db, CAISSIER, [{ debut: "2000-01-01T00:00:00Z", fin: "2000-02-01T00:00:00Z" }]), { code: "PERMISSION_REFUSEE" });
+  assert.throws(() => ventesParTranche(db, ADMIN, []), { code: "TRANCHES_INVALIDES" });
 });
