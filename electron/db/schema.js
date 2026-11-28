@@ -128,6 +128,30 @@ const MIGRATIONS = [
   );
   CREATE INDEX idx_outbox_attente ON sync_outbox(envoye_le, cree_le);
   `,
+
+  // v2 : comptes (mots de passe hachés) et journal des opérations sensibles
+  `
+  CREATE TABLE comptes (
+    id                 TEXT PRIMARY KEY,
+    nom                TEXT NOT NULL,
+    username           TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    mot_de_passe_hash  TEXT NOT NULL,
+    role               TEXT NOT NULL CHECK (role IN ('administrateur','gestionnaire','caissier')),
+    actif              INTEGER NOT NULL DEFAULT 1,
+    doit_changer_mdp   INTEGER NOT NULL DEFAULT 0,
+    cree_le            TEXT NOT NULL,
+    modifie_le         TEXT NOT NULL
+  );
+
+  CREATE TABLE journal_audit (
+    id             TEXT PRIMARY KEY,
+    action         TEXT NOT NULL,
+    utilisateur_id TEXT,
+    details        TEXT,
+    cree_le        TEXT NOT NULL
+  );
+  CREATE INDEX idx_audit_date ON journal_audit(cree_le);
+  `,
 ];
 
 module.exports = { MIGRATIONS };

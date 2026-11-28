@@ -1,6 +1,23 @@
 
-const { app, BrowserWindow } = require("electron");
+const { app, BrowserWindow, ipcMain } = require("electron");
 const path = require("path");
+const { ouvrirBase } = require("./db/database");
+const { creerApi, METHODES } = require("./ipc");
+
+
+// =====================================================
+// BASE LOCALE (SQLite) + API POUR L'INTERFACE
+// Fichier : %APPDATA%\SOFT-VANN\softvann.db
+// =====================================================
+
+function enregistrerApi() {
+    const db = ouvrirBase(path.join(app.getPath("userData"), "softvann.db"));
+    const { api } = creerApi(db);
+    for (const nom of METHODES) {
+        ipcMain.handle(`pos:${nom}`, (_event, ...args) => api[nom](...args));
+    }
+    app.on("will-quit", () => db.close());
+}
 
 function createWindow() {
     const win = new BrowserWindow({
@@ -18,7 +35,9 @@ function createWindow() {
 
         webPreferences: {
             contextIsolation: true,
-            nodeIntegration: false
+            nodeIntegration: false,
+            sandbox: true,
+            preload: path.join(__dirname, "preload.js")
         }
     });
 
@@ -55,6 +74,8 @@ function createWindow() {
 // =====================================================
 
 app.whenReady().then(() => {
+
+    enregistrerApi();
 
     createWindow();
 
