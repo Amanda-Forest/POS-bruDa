@@ -33,17 +33,18 @@ Dernière mise à jour : 28/11/2026
 - Départ : 1 magasin, 2 caisses. L'architecture doit permettre plusieurs magasins par propriétaire.
 - Stock négatif : autorisé, avec alerte.
 - Devises : HTG et USD. L'admin fixe le taux (quotidien ou à volonté). Devise de comptabilité : HTG.
-- Taxe : pourcentage configuré par l'admin, peut être 0.
+- Taxe : pourcentage configuré par l'admin, peut être 0. Calculée APRÈS la remise. Le caissier peut l'appliquer ou la retirer à chaque vente (28/11).
+- Comptes créés uniquement par l'administrateur (plus d'inscription sur l'écran de connexion) (28/11).
 - Crédit et paiements partiels : oui.
 - Retours : le produit revient en stock ; remboursement total ou partiel selon la politique de l'entreprise.
 - CMV : coût moyen pondéré (choix de Claude, délégué par l'utilisateur).
 - Serveur : à créer en Python, mots de passe hachés.
-- Dépôt GitHub privé : accepté, pas encore ajouté au projet.
+- Dépôt GitHub privé : `Amanda-Forest/POS-bruDa`.
 
 ## Conventions adoptées (mineures)
 - Montants en centimes entiers (HTG). Taux de taxe en points de base (10 % = 1000).
 - Quantités en millièmes entiers (1 unité = 1000) pour gérer kg/litres.
-- Taxe ajoutée au sous-total après remise (comme le code actuel), arrondie une fois par vente.
+- Taxe ajoutée au sous-total après remise, arrondie une fois par vente.
 - Taux USD stocké en centimes HTG pour 1 USD, copié sur chaque paiement.
 - Stockage local : `node:sqlite` intégré à Electron (aucune dépendance ajoutée).
 
@@ -51,17 +52,18 @@ Dernière mise à jour : 28/11/2026
 - Taxe incluse dans le prix ou ajoutée ? (convention actuelle : ajoutée)
 
 ## État actuel (28/11/2026)
-- Ajouté dans `electron/db/` (sur le PC de l'utilisateur) : schéma SQLite v1, `enregistrerVente` atomique et idempotente, `entreeStock` avec coût moyen pondéré, calculs en entiers, 15 tests (`npm test`).
-- Pas encore branché sur l'interface : la caisse utilise toujours `localStorage`.
-- Tests : 15/15 réussis dans le cloud (Node 22, Linux) et sur le PC Windows (Node 24.21). Pas encore exécutés dans Electron.
 - Interprétation retenue : « Python pour ce projet » = serveur en Python ; la caisse reste en Electron/JS.
-
-- Dépôt GitHub privé `Amanda-Forest/POS-bruDa` : premier commit poussé sur `main` le 28/11/2026.
-- Le dossier du PC est un clone Git à jour de `main` (récupération OK ; envoi depuis le PC pas encore authentifié). Le dossier `Vente/css/icons/` (SVG Bootstrap non utilisés) est exclu.
+- `main` : code d'origine + module `electron/db` (vente atomique SQLite). Le dossier du PC est un clone Git de `main` (pull OK, push depuis le PC pas encore authentifié). `Vente/css/icons/` exclu (SVG non utilisés).
+- Branche `caisse-sqlite`, PR #1 (prête pour revue, non fusionnée) : connexion, caisse (comptant + crédit), inventaire et comptes passent par SQLite ; localStorage alimenté après, pour les écrans pas encore migrés. 32 tests OK ; scénario complet vérifié à l'écran dans Electron 44 (cloud). Pas encore testé sur le PC.
+- Corrigé dans la PR : `tauxRabe is not defined` dans `meteStatistik` (cassait le bouton PEYE sur `main`), `showSoftMessage` non définie.
 
 ## Problèmes connus
-- Mots de passe locaux encore en clair (`ComptesStorage.js`) : à hacher lors du branchement des comptes sur SQLite.
+- Transition : produits, stock et ventes existent en double (SQLite = vérité, localStorage = copie pour tableau de bord/rapports/transactions). Si les deux divergent, la vente est refusée (contrôle du total).
+- Le bouton « APLIKE TAKS 10% » applique 10 % en dur ; si l'admin configure un autre taux, la base refusera la vente (écart de total) : à aligner.
+- Les clients crédit sont identifiés par l'id localStorage (pas encore de table clients dans SQLite).
 
 ## Prochaine étape
-1. Exposer le module à l'interface (IPC sécurisé via preload) et faire utiliser `enregistrerVente` par la caisse (Vann.js), avec import des produits et du stock depuis `localStorage` (migration).
-2. Retours et annulations avec traçabilité.
+1. Tester la PR #1 sur le PC Windows, puis la fusionner.
+2. Migrer tableau de bord, rapports et transactions pour lire la base ; retirer l'écriture localStorage.
+3. Retours et annulations avec traçabilité ; table clients et paiements de crédit.
+4. Serveur Python + synchronisation.
