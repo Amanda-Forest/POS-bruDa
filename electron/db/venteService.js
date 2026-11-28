@@ -314,6 +314,53 @@ function enregistrerPaiementCredit(db, utilisateur, demande) {
   });
 }
 
+// ---------------------------------------------------------------------------
+// Annuler une vente (administrateur seulement, motif obligatoire).
+// La vente n'est jamais effacée : elle passe à ANNULEE avec date, auteur et motif.
+// Chaque article revient en stock (mouvement RETOUR au coût figé sur la vente).
+// Refusé pour une vente à crédit qui a déjà reçu de l'argent (même règle que l'ancienne version).
+// ---------------------------------------------------------------------------
+function annulerVente(db, utilisateur, { venteId, motif } = {}) {
+  exigerRole(utilisateur, new Set(["administrateur"]), "annuler une vente");
+  const motifPropre = String(motif ?? "").trim();
+  if (!motifPropre) throw new ErreurMetier("MOTIF_REQUIS", "Le motif de l'annulation est obligatoire.");
+  const config = lireConfig(db);
+
+  return transaction(db, () => {
+    const vente = db.prepare("SELECT * FROM ventes WHERE id = ?").get(venteId);
+    if (!vente) throw new ErreurMetier("VENTE_INCONNUE", "Vente introuvable.");
+    if (vente.statut === "ANNULEE") throw new ErreurMetier("DEJA_ANNULEE", "Cette vente est déjà annulée.");
+    const paiements = db.prepare("SELECT COUNT(*) AS n FROM paiements WHERE vente_id = ?").get(vente.id).n;
+    if (vente.client_id && paiements > 0) {
+      throw new ErreurMetier("CREDIT_AVEC_VERSEMENTS",
+        "Cette vente à crédit a déjà reçu de l'argent : elle ne peut pas être annulée (faire un retour).");
+    }
+    const creeLe = maintenant();
+    const magasinId = vente.magasin_id || config.magasin_id;
+    const lignes = db.prepare("SELECT * FROM lignes_vente WHERE vente_id = ? ORDER BY position").all(vente.id);
+    for (const l of lignes) {
+      const produit = db.prepare("SELECT * FROM produits WHERE id = ?").get(l.produit_id);
+      const st = lireStock(db, magasinId, produit);
+      const nouvelleQte = st.quantite + l.quantite_milli;
+      const nouveauCout = M.coutMoyenApresEntree(Math.max(st.quantite, 0), st.coutMoyen, l.quantite_milli, l.cout_unitaire_centimes);
+      ecrireStock(db, magasinId, produit.id, nouvelleQte, nouveauCout);
+      const mouvementId = ajouterMouvement(db, {
+        magasinId, produitId: produit.id, type: "RETOUR", quantite: l.quantite_milli, cout: l.cout_unitaire_centimes,
+        stockApres: nouvelleQte, operationId: vente.id, motif: `Annulation ${vente.numero} : ${motifPropre}`,
+        utilisateurId: utilisateur.id, creeLe,
+      });
+      ajouterOutbox(db, "MOUVEMENT_STOCK", mouvementId,
+        { ...db.prepare("SELECT * FROM mouvements_stock WHERE id = ?").get(mouvementId) }, creeLe);
+    }
+    db.prepare("UPDATE ventes SET statut = 'ANNULEE', annulee_le = ?, annulee_par = ?, motif_annulation = ? WHERE id = ?")
+      .run(creeLe, utilisateur.id, motifPropre, vente.id);
+    ajouterOutbox(db, "ANNULATION_VENTE", vente.id, { venteId: vente.id, motif: motifPropre, par: utilisateur.id, le: creeLe }, creeLe);
+    db.prepare("INSERT INTO journal_audit (id, action, utilisateur_id, details, cree_le) VALUES (?,?,?,?,?)")
+      .run(randomUUID(), "VENTE_ANNULEE", utilisateur.id, JSON.stringify({ venteId: vente.id, numero: vente.numero, motif: motifPropre }), creeLe);
+    return { vente: lireVente(db, vente.id) };
+  });
+}
+
 // Total restant dû par un client, toutes ventes confondues.
 function soldeClient(db, clientId) {
   const r = db.prepare(
@@ -343,7 +390,7 @@ function stockDepuisMouvements(db, magasinId, produitId) {
 
 module.exports = {
   creerProduit, entreeStock, enregistrerVente, lireVente, stockDepuisMouvements, _hooksTest,
-  enregistrerPaiementCredit, soldeClient,
+  enregistrerPaiementCredit, soldeClient, annulerVente,
   // utilitaires internes partagés avec produitsService
   exigerRole, lireStock, ecrireStock, ajouterMouvement, ajouterOutbox, ROLES_STOCK,
 };

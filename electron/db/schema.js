@@ -171,6 +171,13 @@ const MIGRATIONS = [
   `
   ALTER TABLE ventes ADD COLUMN origine TEXT NOT NULL DEFAULT 'CAISSE';
   `,
+
+  // v5 : traçabilité des annulations (la vente reste dans l'historique).
+  `
+  ALTER TABLE ventes ADD COLUMN annulee_le TEXT;
+  ALTER TABLE ventes ADD COLUMN annulee_par TEXT;
+  ALTER TABLE ventes ADD COLUMN motif_annulation TEXT;
+  `,
 ];
 
 module.exports = { MIGRATIONS };

@@ -59,6 +59,8 @@ Dernière mise à jour : 28/11/2026
 - Clients (28/11) : table `clients` dans SQLite (migration v3). Créé ou retrouvé dans la même opération que la vente à crédit ; reconnu par téléphone (chiffres seulement), sinon par nom. Reprise unique des clients de l'ancienne version, identifiants gardés. `listerClients` donne la dette par client. 38 tests OK + vérifié dans Electron.
 - Anciennes ventes (28/11) : au premier démarrage, tout l'historique des ventes de l'ancienne version (comptant et crédit, hors VOID) est repris dans la base (origine REPRISE, même identifiant, déjà payé = un paiement REPRISE, aucun mouvement de stock). Les versements suivants passent par la base. Migration v4 (colonne `origine`). Tests OK + vérifié dans Electron (simulation du PC : ancienne version puis nouvelle).
 - Tableau de bord (28/11) : chiffre d'affaires, bénéfice (hors taxe, coût moyen pondéré), ventes du jour, panier moyen, crédit, stock et meilleurs produits du mois calculés par la base (`tableauDeBord`, réservé admin/gestionnaire). Le graphique et l'historique d'activité lisent encore l'ancien stockage. 41 tests OK + vérifié dans Electron.
+- Graphique (28/11) : Chart.js installé localement (fonctionne hors ligne ; `npm install` nécessaire après mise à jour) ; montants par tranche lus dans la base (`ventesParTranche`).
+- Annulation (28/11) : `annulerVente` (admin, motif obligatoire, stock rendu par mouvement RETOUR, vente gardée avec date/auteur/motif, migration v5). Crédit ayant reçu de l'argent : refusé (même règle que l'ancienne version). Écran Transactions branché sur la base d'abord. 44 tests OK + vérifié dans Electron.
 - Corrigé dans la PR : `tauxRabe is not defined` dans `meteStatistik` (cassait le bouton PEYE sur `main`), `showSoftMessage` non définie.
 
 ## Problèmes connus
@@ -70,6 +72,6 @@ Dernière mise à jour : 28/11/2026
 
 ## Prochaine étape
 1. Tester la PR #1 sur le PC Windows, puis la fusionner.
-2. Migrer le graphique, l'activité, les rapports et l'écran transactions vers la base ; puis retirer l'écriture localStorage.
-3. Retours et annulations avec traçabilité.
+2. Migrer l'activité, les rapports (Rapo, RapoStock) et la liste des transactions vers la base ; puis retirer l'écriture localStorage.
+3. Retours partiels avec remboursement total ou partiel (annulation complète : faite).
 4. Serveur Python + synchronisation.

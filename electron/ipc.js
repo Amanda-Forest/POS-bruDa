@@ -169,6 +169,10 @@ function creerApi(db) {
       return clients.listerClients(db, options || {});
     },
 
+    annulerVente(demande) {
+      return ventes.annulerVente(db, connecte(), demande || {});
+    },
+
     soldeClient(clientId) {
       connecte();
       return ventes.soldeClient(db, clientId);
@@ -221,5 +225,5 @@ module.exports = { creerApi, METHODES: [
   "lireConfiguration", "modifierConfiguration", "listerProduits", "enregistrerVente", "lireVente", "entreeStock",
   "enregistrerProduitInventaire", "desactiverProduit", "etatSynchro",
   "reinitialiserMotDePasse", "changerRole", "desactiverCompte",
-  "enregistrerPaiementCredit", "soldeClient", "listerClients", "tableauDeBord", "ventesParTranche",
+  "enregistrerPaiementCredit", "soldeClient", "listerClients", "tableauDeBord", "ventesParTranche", "annulerVente",
 ] };

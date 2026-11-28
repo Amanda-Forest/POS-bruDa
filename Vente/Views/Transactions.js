@@ -19,6 +19,11 @@ import {
     notify
 } from "../controllers/Notifications.js";
 
+import {
+    apiDisponible,
+    appeler
+} from "../Donnees/posApi.js";
+
 
 // ========================================
 // FORMAT MONTANT
@@ -390,7 +395,7 @@ function ouvrirModalVoidTransaction(
 // CONFIRMER VOID
 // ======================================================
 
-function confirmerVoidTransaction() {
+async function confirmerVoidTransaction() {
 
     // --------------------------------------------------
     // VERIFIER ADMIN
@@ -475,6 +480,49 @@ function confirmerVoidTransaction() {
 
     }
 
+
+    // --------------------------------------------------
+    // BASE LOCALE D'ABORD (source de vérité)
+    // Si la base refuse, rien n'est modifié.
+    // --------------------------------------------------
+
+    const venteId =
+        getTransactions().find(
+            t => String(t.id) === String(transactionId)
+        )?.venteId;
+
+    if (
+        apiDisponible()
+        &&
+        venteId
+    ) {
+
+        try {
+
+            await appeler(
+                "annulerVente",
+                {
+                    venteId,
+                    motif: raison
+                }
+            );
+
+        } catch (erreur) {
+
+            console.error(
+                "❌ ANNULATION REFUSÉE PAR LA BASE :",
+                erreur
+            );
+
+            notify.error(
+                erreur.message
+            );
+
+            return;
+
+        }
+
+    }
 
     // --------------------------------------------------
     // EXECUTER VOID
