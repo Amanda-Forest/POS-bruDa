@@ -22,6 +22,11 @@ import {
     getUtilisateurConnecte
 } from "../Donnees/ComptesStorage.js";
 
+import {
+    apiDisponible,
+    appeler
+} from "../Donnees/posApi.js";
+
 
 // ======================================================
 // KEY ANTREPRIZ
@@ -2613,7 +2618,7 @@ function enregistrerConfiguration() {
 // AJOUTE ITILIZATÈ
 // ======================================================
 
-function ajouterUtilisateur() {
+async function ajouterUtilisateur() {
 
     const nom =
         document.querySelector(
@@ -2670,6 +2675,59 @@ function ajouterUtilisateur() {
     }
 
 
+    // Base locale : compte créé avec mot de passe haché ;
+    // localStorage ne garde qu'une copie SANS mot de passe pour l'affichage.
+    if (apiDisponible()) {
+
+        try {
+
+            const id =
+                await appeler("creerCompte", {
+                    nom,
+                    username,
+                    motDePasse: password,
+                    role
+                });
+
+            const comptesLocaux = getComptes();
+
+            comptesLocaux.push({
+                id,
+                nom,
+                username,
+                role,
+                dateCreation: new Date().toISOString()
+            });
+
+            saveComptes(comptesLocaux);
+
+        } catch (erreur) {
+
+            afficherMessageUtilisateurModal(
+                erreur.message,
+                "danger"
+            );
+
+            return;
+
+        }
+
+        fermerModal(
+            "modalAjouterUtilisateur"
+        );
+
+        afficherMessageUtilisateur(
+            "Itilizatè a ajoute avèk siksè.",
+            "success"
+        );
+
+        rafraichirListeUtilisateurs();
+
+        return;
+
+    }
+
+
     const resultat =
         creerCompte({
 
@@ -2713,7 +2771,7 @@ function ajouterUtilisateur() {
 // SIPRIME ITILIZATÈ
 // ======================================================
 
-function supprimerUtilisateur(
+async function supprimerUtilisateur(
     id
 ) {
 
@@ -2807,6 +2865,26 @@ function supprimerUtilisateur(
     }
 
 
+    if (apiDisponible()) {
+
+        try {
+
+            await appeler("desactiverCompte", id);
+
+        } catch (erreur) {
+
+            afficherMessageUtilisateur(
+                erreur.message,
+                "danger"
+            );
+
+            return;
+
+        }
+
+    }
+
+
     comptes.splice(
         index,
         1
@@ -2892,7 +2970,7 @@ function ouvrirModalPassword(
 // CHANJE MODPAS
 // ======================================================
 
-function changerMotDePasse() {
+async function changerMotDePasse() {
 
     const id =
         document.querySelector(
@@ -2984,8 +3062,30 @@ function changerMotDePasse() {
     }
 
 
-    compte.password =
-        password;
+    if (apiDisponible()) {
+
+        try {
+
+            await appeler("reinitialiserMotDePasse", id, password);
+
+        } catch (erreur) {
+
+            afficherMessageModal(
+                "#messageChangerPassword",
+                erreur.message,
+                "danger"
+            );
+
+            return;
+
+        }
+
+    } else {
+
+        compte.password =
+            password;
+
+    }
 
 
     saveComptes(
@@ -3071,7 +3171,7 @@ function ouvrirModalRole(
 // CHANJE WÒL
 // ======================================================
 
-function changerRole() {
+async function changerRole() {
 
     const id =
         document.querySelector(
@@ -3169,6 +3269,27 @@ function changerRole() {
             afficherMessageModal(
                 "#messageChangerRole",
                 "Pa posib : dwe toujou gen omwen yon administratè.",
+                "danger"
+            );
+
+            return;
+
+        }
+
+    }
+
+
+    if (apiDisponible()) {
+
+        try {
+
+            await appeler("changerRole", id, nouveauRole);
+
+        } catch (erreur) {
+
+            afficherMessageModal(
+                "#messageChangerRole",
+                erreur.message,
                 "danger"
             );
 

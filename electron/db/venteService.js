@@ -145,7 +145,8 @@ function enregistrerVente(db, utilisateur, demande) {
   if (lignesDemandees.length === 0) throw new ErreurMetier("VENTE_VIDE", "La vente ne contient aucun article.");
   const paiementsDemandes = Array.isArray(demande.paiements) ? demande.paiements : [];
   const remiseVente = entier(demande.remiseCentimes ?? 0, "remiseCentimes");
-  const tauxTaxe = entier(Number(config.taxe_bp), "taxe_bp");
+  // Le caissier peut retirer la taxe sur une vente (décision validée) ; le taux vient toujours de la configuration.
+  const tauxTaxe = demande.taxeAppliquee === false ? 0 : entier(Number(config.taxe_bp), "taxe_bp");
 
   return transaction(db, () => {
     const creeLe = maintenant();
@@ -174,6 +175,11 @@ function enregistrerVente(db, utilisateur, demande) {
     const montantTaxe = M.taxe(base, tauxTaxe);
     const total = base + montantTaxe;
     const coutTotal = lignes.reduce((t, l) => t + l.coutTotal, 0);
+    // L'interface envoie le total qu'elle a affiché : en cas d'écart, rien n'est enregistré.
+    if (demande.totalAttenduCentimes !== undefined && demande.totalAttenduCentimes !== total) {
+      throw new ErreurMetier("ECART_TOTAL",
+        `Le total affiché (${(demande.totalAttenduCentimes / 100).toFixed(2)}) ne correspond pas au total calculé (${(total / 100).toFixed(2)}). Vente non enregistrée.`);
+    }
 
     // 3. Paiements (convertis en HTG au taux du jour, copié sur le paiement).
     const paiements = paiementsDemandes.map((p, i) => {
@@ -270,4 +276,6 @@ function stockDepuisMouvements(db, magasinId, produitId) {
 
 module.exports = {
   creerProduit, entreeStock, enregistrerVente, lireVente, stockDepuisMouvements, _hooksTest,
+  // utilitaires internes partagés avec produitsService
+  exigerRole, lireStock, ecrireStock, ajouterMouvement, ajouterOutbox, ROLES_STOCK,
 };

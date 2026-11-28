@@ -6,6 +6,7 @@
 
 import { headers } from "../controllers/Headers.js";
 import { notify } from "../controllers/Notifications.js";
+import { apiDisponible, appeler, versCentimes, versMilli } from "../Donnees/posApi.js";
 
 import {
     getProducts,
@@ -1956,7 +1957,7 @@ function ouvrirModalAjoutStock(
 // CONFIRMER AJOUT STOCK
 // ======================================================
 
-function confirmerAjoutStock() {
+async function confirmerAjoutStock() {
 
     // ==========================================
     // VERIFIER PRODUIT
@@ -2023,10 +2024,15 @@ function confirmerAjoutStock() {
     // AJOUT STOCK
     // ==========================================
 
-    ajouterStockLocal(
-        produitStockSelectionne.id,
-        quantite
-    );
+    const stockOk =
+        await ajouterStockLocal(
+            produitStockSelectionne.id,
+            quantite
+        );
+
+    if (stockOk === false) {
+        return;
+    }
 
 
     // ==========================================
@@ -2077,7 +2083,7 @@ function confirmerAjoutStock() {
 // ENREGISTRER PRODUIT
 // ======================================================
 
-function enregistrerProduit() {
+async function enregistrerProduit() {
 
     const id =
         document.querySelector(
@@ -2209,10 +2215,15 @@ function enregistrerProduit() {
 
     if (id) {
 
-        modifierProduitLocal(
-            id,
-            donneesProduit
-        );
+        const ok =
+            await modifierProduitLocal(
+                id,
+                donneesProduit
+            );
+
+        if (!ok) {
+            return;
+        }
 
     }
 
@@ -2236,9 +2247,14 @@ function enregistrerProduit() {
         };
 
 
-        ajouterProduitLocal(
-            produit
-        );
+        const ok =
+            await ajouterProduitLocal(
+                produit
+            );
+
+        if (!ok) {
+            return;
+        }
 
     }
 
@@ -2254,9 +2270,27 @@ function enregistrerProduit() {
 // AJOUTER PRODUIT LOCAL
 // ======================================================
 
-function ajouterProduitLocal(
+async function ajouterProduitLocal(
     produit
 ) {
+
+    // Base locale d'abord (droits vérifiés, stock initial tracé).
+    if (apiDisponible()) {
+
+        try {
+
+            await appeler("enregistrerProduitInventaire", produit);
+
+        } catch (erreur) {
+
+            notify.error(erreur.message);
+
+            return false;
+
+        }
+
+    }
+
 
     addProduct(
         produit
@@ -2277,6 +2311,8 @@ function ajouterProduitLocal(
 
     essayerSynchroniser();
 
+    return true;
+
 }
 
 
@@ -2284,10 +2320,43 @@ function ajouterProduitLocal(
 // MODIFIER PRODUIT LOCAL
 // ======================================================
 
-function modifierProduitLocal(
+async function modifierProduitLocal(
     id,
     modifications
 ) {
+
+    if (apiDisponible()) {
+
+        const avant =
+            getProducts().find(
+                p => p.id === id
+            );
+
+        try {
+
+            await appeler(
+                "enregistrerProduitInventaire",
+                {
+                    ...avant,
+                    ...modifications,
+                    id
+                },
+                {
+                    ancienStockAffiche:
+                        avant?.kantiteStok
+                }
+            );
+
+        } catch (erreur) {
+
+            notify.error(erreur.message);
+
+            return false;
+
+        }
+
+    }
+
 
     const success =
         updateProduct(
@@ -2303,7 +2372,7 @@ function modifierProduitLocal(
             id
         );
 
-        return;
+        return false;
 
     }
 
@@ -2324,6 +2393,8 @@ function modifierProduitLocal(
 
     essayerSynchroniser();
 
+    return true;
+
 }
 
 
@@ -2331,7 +2402,7 @@ function modifierProduitLocal(
 // AJOUTER STOCK LOCAL
 // ======================================================
 
-function ajouterStockLocal(
+async function ajouterStockLocal(
     productId,
     quantiteAjoutee
 ) {
@@ -2354,6 +2425,28 @@ function ajouterStockLocal(
         );
 
         return;
+
+    }
+
+
+    if (apiDisponible()) {
+
+        try {
+
+            await appeler("entreeStock", {
+                produitId: produit.id,
+                quantiteMilli: versMilli(quantiteAjoutee),
+                coutUnitaireCentimes: versCentimes(produit.prixAchat),
+                motif: "Entrée de stock (inventaire)"
+            });
+
+        } catch (erreur) {
+
+            notify.error(erreur.message);
+
+            return false;
+
+        }
 
     }
 
@@ -2674,7 +2767,7 @@ function ouvrirModification(
 // SUPPRIMER PRODUIT
 // ======================================================
 
-function supprimerProduit(
+async function supprimerProduit(
     produit
 ) {
 
@@ -2694,6 +2787,25 @@ function supprimerProduit(
     // ==========================================
     // SUPPRESSION LOCAL
     // ==========================================
+
+    // Dans la base, un produit n'est jamais effacé : il est désactivé
+    // (les ventes passées y font référence).
+    if (apiDisponible()) {
+
+        try {
+
+            await appeler("desactiverProduit", produit.id);
+
+        } catch (erreur) {
+
+            notify.error(erreur.message);
+
+            return;
+
+        }
+
+    }
+
 
     const success =
         deleteProduct(

@@ -128,7 +128,68 @@ function listerComptes(db, acteur) {
   return db.prepare("SELECT * FROM comptes ORDER BY nom").all().map(versPublic);
 }
 
+function exigerAdmin(acteur, action) {
+  if (!acteur || acteur.role !== "administrateur") {
+    throw new ErreurMetier("PERMISSION_REFUSEE", `Seul un administrateur peut ${action}.`);
+  }
+}
+
+function lireCompte(db, id) {
+  const compte = db.prepare("SELECT * FROM comptes WHERE id = ?").get(id);
+  if (!compte) throw new ErreurMetier("COMPTE_INCONNU", "Utilisateur introuvable.");
+  return compte;
+}
+
+function adminsActifs(db) {
+  return db.prepare("SELECT COUNT(*) AS n FROM comptes WHERE role = 'administrateur' AND actif = 1").get().n;
+}
+
+// L'administrateur fixe un mot de passe provisoire ; l'utilisateur devra le changer.
+function reinitialiserMotDePasse(db, acteur, compteId, nouveau) {
+  exigerAdmin(acteur, "réinitialiser un mot de passe");
+  if (String(nouveau || "").length < MDP_MIN) {
+    throw new ErreurMetier("MDP_TROP_COURT", `Le mot de passe doit contenir au moins ${MDP_MIN} caractères.`);
+  }
+  const compte = lireCompte(db, compteId);
+  transaction(db, () => {
+    db.prepare("UPDATE comptes SET mot_de_passe_hash = ?, doit_changer_mdp = ?, modifie_le = ? WHERE id = ?")
+      .run(hacherMotDePasse(nouveau), compte.id === acteur.id ? 0 : 1, maintenant(), compte.id);
+    journaliser(db, "MDP_REINITIALISE", acteur.id, { compteId: compte.id });
+  });
+  return true;
+}
+
+function changerRole(db, acteur, compteId, role) {
+  exigerAdmin(acteur, "changer un rôle");
+  if (!ROLES.has(role)) throw new ErreurMetier("ROLE_INVALIDE", `Rôle inconnu : ${role}`);
+  const compte = lireCompte(db, compteId);
+  if (compte.role === "administrateur" && role !== "administrateur" && compte.actif && adminsActifs(db) <= 1) {
+    throw new ErreurMetier("DERNIER_ADMIN", "Il doit rester au moins un administrateur.");
+  }
+  transaction(db, () => {
+    db.prepare("UPDATE comptes SET role = ?, modifie_le = ? WHERE id = ?").run(role, maintenant(), compte.id);
+    journaliser(db, "ROLE_CHANGE", acteur.id, { compteId: compte.id, avant: compte.role, apres: role });
+  });
+  return true;
+}
+
+// Un compte n'est jamais effacé (les ventes gardent leur vendeur) : il est désactivé.
+function desactiverCompte(db, acteur, compteId) {
+  exigerAdmin(acteur, "retirer un utilisateur");
+  const compte = lireCompte(db, compteId);
+  if (compte.id === acteur.id) throw new ErreurMetier("SOI_MEME", "Vous ne pouvez pas retirer votre propre compte.");
+  if (compte.role === "administrateur" && compte.actif && adminsActifs(db) <= 1) {
+    throw new ErreurMetier("DERNIER_ADMIN", "Il doit rester au moins un administrateur.");
+  }
+  transaction(db, () => {
+    db.prepare("UPDATE comptes SET actif = 0, modifie_le = ? WHERE id = ?").run(maintenant(), compte.id);
+    journaliser(db, "COMPTE_DESACTIVE", acteur.id, { compteId: compte.id });
+  });
+  return true;
+}
+
 module.exports = {
   hacherMotDePasse, verifierMotDePasse, insererCompte, creerCompte, initialiserAdmin, connexion,
   changerMotDePasse, listerComptes, journaliser, nombreComptes,
+  reinitialiserMotDePasse, changerRole, desactiverCompte,
 };

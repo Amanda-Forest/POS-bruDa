@@ -8,6 +8,7 @@ const { lireConfig, ecrireConfig } = require("./db/database");
 const comptes = require("./db/comptes");
 const ventes = require("./db/venteService");
 const { importerDonneesLocales } = require("./db/importLocal");
+const produits = require("./db/produitsService");
 
 const CLES_CONFIG_ADMIN = new Set(["taxe_bp", "taux_usd_htg_centimes", "magasin_code", "caisse_code", "nom_entreprise"]);
 
@@ -88,6 +89,18 @@ function creerApi(db) {
       return comptes.creerCompte(db, adminRequis(), donnees || {});
     },
 
+    reinitialiserMotDePasse(compteId, nouveau) {
+      return comptes.reinitialiserMotDePasse(db, adminRequis(), compteId, nouveau);
+    },
+
+    changerRole(compteId, role) {
+      return comptes.changerRole(db, adminRequis(), compteId, role);
+    },
+
+    desactiverCompte(compteId) {
+      return comptes.desactiverCompte(db, adminRequis(), compteId);
+    },
+
     listerComptes() {
       return comptes.listerComptes(db, adminRequis());
     },
@@ -144,6 +157,14 @@ function creerApi(db) {
       return ventes.entreeStock(db, connecte(), donnees || {});
     },
 
+    enregistrerProduitInventaire(produit, options) {
+      return produits.enregistrerProduitInventaire(db, connecte(), produit || {}, options || {});
+    },
+
+    desactiverProduit(id) {
+      return produits.desactiverProduit(db, connecte(), id);
+    },
+
     etatSynchro() {
       connecte();
       const r = db.prepare(
@@ -172,5 +193,6 @@ function creerApi(db) {
 module.exports = { creerApi, METHODES: [
   "preparer", "connexion", "deconnexion", "utilisateurConnecte", "changerMotDePasse", "creerCompte", "listerComptes",
   "lireConfiguration", "modifierConfiguration", "listerProduits", "enregistrerVente", "lireVente", "entreeStock",
-  "etatSynchro",
+  "enregistrerProduitInventaire", "desactiverProduit", "etatSynchro",
+  "reinitialiserMotDePasse", "changerRole", "desactiverCompte",
 ] };

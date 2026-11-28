@@ -7,7 +7,8 @@ const { contextBridge, ipcRenderer } = require("electron");
 const METHODES = [
   "preparer", "connexion", "deconnexion", "utilisateurConnecte", "changerMotDePasse", "creerCompte", "listerComptes",
   "lireConfiguration", "modifierConfiguration", "listerProduits", "enregistrerVente", "lireVente", "entreeStock",
-  "etatSynchro",
+  "enregistrerProduitInventaire", "desactiverProduit", "etatSynchro",
+  "reinitialiserMotDePasse", "changerRole", "desactiverCompte",
 ];
 
 const posApi = {};

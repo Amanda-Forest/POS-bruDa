@@ -358,6 +358,11 @@ export function deconnecter() {
         SESSION_KEY
     );
 
+    // Ferme aussi la session de la base locale (Electron).
+    if (typeof window !== "undefined" && window.posApi) {
+        window.posApi.deconnexion();
+    }
+
 }
 
 
