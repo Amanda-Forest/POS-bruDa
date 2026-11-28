@@ -24,6 +24,10 @@ import {
     appeler
 } from "../Donnees/posApi.js";
 
+import {
+    ouvrirModalRetour
+} from "./RetourVente.js";
+
 
 // ========================================
 // FORMAT MONTANT
@@ -1353,6 +1357,15 @@ function afficherTransactions(
         estAdministrateur();
 
 
+    // Retour d'articles : administrateur ou gestionnaire, ventes présentes dans la base.
+    const peutFaireRetour =
+        apiDisponible()
+        &&
+        ["administrateur", "gestionnaire"].includes(
+            getUtilisateurConnecte()?.role
+        );
+
+
     // ====================================
     // AFFICHAGE
     // ====================================
@@ -1466,6 +1479,33 @@ function afficherTransactions(
 
                         </button>
 
+                    `;
+
+                }
+
+
+                // --------------------------------
+                // BOUTON RETOUR (admin / gestionnaire)
+                // --------------------------------
+
+                if (
+                    peutFaireRetour
+                    &&
+                    !estVoid
+                    &&
+                    transaction.venteId
+                ) {
+
+                    actions += `
+                        <button
+                            type="button"
+                            class="btn btn-warning btn-sm ms-1"
+                            data-action="retour-transaction"
+                            data-id="${transaction.id}"
+                            title="Retour d'articles"
+                        >
+                            RETOUR
+                        </button>
                     `;
 
                 }
@@ -1786,6 +1826,26 @@ function initialiserActionsTransactions() {
             // --------------------------------
             // VOID
             // --------------------------------
+
+            if (
+                action ===
+                "retour-transaction"
+            ) {
+
+                const transaction =
+                    getTransactions().find(
+                        item => String(item.id).trim() === String(id).trim()
+                    );
+
+                ouvrirModalRetour(
+                    transaction,
+                    () => afficherTransactions()
+                );
+
+                return;
+
+            }
+
 
             if (
                 action ===

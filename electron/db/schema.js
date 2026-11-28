@@ -178,6 +178,38 @@ const MIGRATIONS = [
   ALTER TABLE ventes ADD COLUMN annulee_par TEXT;
   ALTER TABLE ventes ADD COLUMN motif_annulation TEXT;
   `,
+
+  // v6 : retours (partiels ou complets). Immuables : jamais de UPDATE ni DELETE.
+  // valeur = part du total de la vente (remise et taxe comprises) correspondant aux articles rendus.
+  // reduction_credit = part de la valeur qui diminue la dette du client ; rembourse = argent rendu.
+  // L'écart (valeur - reduction_credit - rembourse) reste acquis à l'entreprise (politique de remboursement).
+  `
+  CREATE TABLE retours (
+    id                      TEXT PRIMARY KEY,
+    vente_id                TEXT NOT NULL REFERENCES ventes(id),
+    valeur_centimes         INTEGER NOT NULL CHECK (valeur_centimes >= 0),
+    reduction_credit_centimes INTEGER NOT NULL CHECK (reduction_credit_centimes >= 0),
+    rembourse_centimes      INTEGER NOT NULL CHECK (rembourse_centimes >= 0),
+    taxe_centimes           INTEGER NOT NULL,
+    cout_centimes           INTEGER NOT NULL,
+    motif                   TEXT NOT NULL,
+    utilisateur_id          TEXT NOT NULL,
+    cree_le                 TEXT NOT NULL
+  );
+  CREATE INDEX idx_retours_vente ON retours(vente_id);
+  CREATE INDEX idx_retours_date ON retours(cree_le);
+
+  CREATE TABLE lignes_retour (
+    id              TEXT PRIMARY KEY,
+    retour_id       TEXT NOT NULL REFERENCES retours(id),
+    ligne_vente_id  TEXT NOT NULL REFERENCES lignes_vente(id),
+    produit_id      TEXT NOT NULL REFERENCES produits(id),
+    quantite_milli  INTEGER NOT NULL CHECK (quantite_milli > 0),
+    valeur_centimes INTEGER NOT NULL,
+    cout_centimes   INTEGER NOT NULL
+  );
+  CREATE INDEX idx_lignes_retour_ligne ON lignes_retour(ligne_vente_id);
+  `,
 ];
 
 module.exports = { MIGRATIONS };

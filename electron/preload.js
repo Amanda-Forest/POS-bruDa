@@ -10,6 +10,7 @@ const METHODES = [
   "enregistrerProduitInventaire", "desactiverProduit", "etatSynchro",
   "reinitialiserMotDePasse", "changerRole", "desactiverCompte",
   "enregistrerPaiementCredit", "soldeClient", "listerClients", "tableauDeBord", "ventesParTranche", "annulerVente",
+  "apercuRetour", "enregistrerRetour",
 ];
 
 const posApi = {};

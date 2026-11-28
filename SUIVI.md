@@ -61,6 +61,7 @@ Dernière mise à jour : 28/11/2026
 - Tableau de bord (28/11) : chiffre d'affaires, bénéfice (hors taxe, coût moyen pondéré), ventes du jour, panier moyen, crédit, stock et meilleurs produits du mois calculés par la base (`tableauDeBord`, réservé admin/gestionnaire). Le graphique et l'historique d'activité lisent encore l'ancien stockage. 41 tests OK + vérifié dans Electron.
 - Graphique (28/11) : Chart.js installé localement (fonctionne hors ligne ; `npm install` nécessaire après mise à jour) ; montants par tranche lus dans la base (`ventesParTranche`).
 - Annulation (28/11) : `annulerVente` (admin, motif obligatoire, stock rendu par mouvement RETOUR, vente gardée avec date/auteur/motif, migration v5). Crédit ayant reçu de l'argent : refusé (même règle que l'ancienne version). Écran Transactions branché sur la base d'abord. 44 tests OK + vérifié dans Electron.
+- Retours (28/11) : partiels ou complets, admin/gestionnaire, motif obligatoire (tables `retours`, `lignes_retour`, migration v6). Valeur = part du total (remise et taxe au prorata, dernier retour prend le reste exact). Sur un crédit, la valeur réduit d'abord la dette ; le remboursement est plafonné à l'argent versé et peut être partiel (politique). Stock rendu au coût figé. Tableau de bord et graphique nets des retours (à la date du retour). Annulation refusée après un retour. Bouton RETOUR sur l'écran Transactions. 48 tests OK + vérifié dans Electron.
 - Corrigé dans la PR : `tauxRabe is not defined` dans `meteStatistik` (cassait le bouton PEYE sur `main`), `showSoftMessage` non définie.
 
 ## Problèmes connus
@@ -73,5 +74,4 @@ Dernière mise à jour : 28/11/2026
 ## Prochaine étape
 1. Tester la PR #1 sur le PC Windows, puis la fusionner.
 2. Migrer l'activité, les rapports (Rapo, RapoStock) et la liste des transactions vers la base ; puis retirer l'écriture localStorage.
-3. Retours partiels avec remboursement total ou partiel (annulation complète : faite).
 4. Serveur Python + synchronisation.

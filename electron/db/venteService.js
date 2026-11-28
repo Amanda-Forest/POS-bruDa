@@ -330,6 +330,9 @@ function annulerVente(db, utilisateur, { venteId, motif } = {}) {
     const vente = db.prepare("SELECT * FROM ventes WHERE id = ?").get(venteId);
     if (!vente) throw new ErreurMetier("VENTE_INCONNUE", "Vente introuvable.");
     if (vente.statut === "ANNULEE") throw new ErreurMetier("DEJA_ANNULEE", "Cette vente est déjà annulée.");
+    if (db.prepare("SELECT 1 FROM retours WHERE vente_id = ?").get(vente.id)) {
+      throw new ErreurMetier("VENTE_AVEC_RETOUR", "Cette vente a déjà un retour : elle ne peut plus être annulée.");
+    }
     const paiements = db.prepare("SELECT COUNT(*) AS n FROM paiements WHERE vente_id = ?").get(vente.id).n;
     if (vente.client_id && paiements > 0) {
       throw new ErreurMetier("CREDIT_AVEC_VERSEMENTS",
@@ -361,6 +364,136 @@ function annulerVente(db, utilisateur, { venteId, motif } = {}) {
   });
 }
 
+// ---------------------------------------------------------------------------
+// Retours (partiels ou complets)
+// demande = { id: UUID du retour (anti-doublon), venteId, motif,
+//             lignes: [{ ligneVenteId, quantiteMilli }], rembourseCentimes? }
+// - valeur rendue = part du total payé de la vente (remise et taxe comprises) ;
+// - elle diminue d'abord la dette du client (vente à crédit), le reste peut être remboursé ;
+// - rembourseCentimes absent = remboursement total ; plus petit = politique de l'entreprise.
+// ---------------------------------------------------------------------------
+const ROLES_RETOUR = new Set(["administrateur", "gestionnaire"]);
+
+function calculerRetour(db, demande) {
+  const vente = db.prepare("SELECT * FROM ventes WHERE id = ?").get(demande?.venteId);
+  if (!vente) throw new ErreurMetier("VENTE_INCONNUE", "Vente introuvable.");
+  if (vente.statut !== "VALIDEE") throw new ErreurMetier("VENTE_ANNULEE", "Cette vente est annulée.");
+  const demandees = Array.isArray(demande.lignes) ? demande.lignes.filter((l) => Number(l?.quantiteMilli) > 0) : [];
+  if (demandees.length === 0) throw new ErreurMetier("RETOUR_VIDE", "Aucun article à retourner.");
+  const sousTotal = vente.sous_total_centimes;
+  const vus = new Set();
+  const lignes = demandees.map((d, i) => {
+    const l = db.prepare("SELECT * FROM lignes_vente WHERE id = ? AND vente_id = ?").get(d.ligneVenteId, vente.id);
+    if (!l) throw new ErreurMetier("LIGNE_INCONNUE", `Article ${i + 1} introuvable dans cette vente.`);
+    if (vus.has(l.id)) throw new ErreurMetier("LIGNE_EN_DOUBLE", `Article en double : ${l.nom}.`);
+    vus.add(l.id);
+    const qte = entier(d.quantiteMilli, `lignes[${i}].quantiteMilli`, { min: 1 });
+    const dejaRendu = db.prepare("SELECT COALESCE(SUM(quantite_milli),0) AS q FROM lignes_retour WHERE ligne_vente_id = ?").get(l.id).q;
+    if (qte > l.quantite_milli - dejaRendu) {
+      throw new ErreurMetier("QUANTITE_RETOUR_TROP_ELEVEE",
+        `${l.nom} : ${(l.quantite_milli - dejaRendu) / 1000} au plus peut être rendu.`);
+    }
+    // Part de la ligne, puis part du total de la vente (remise et taxe réparties au prorata).
+    const partLigne = M.divArrondi(l.total_centimes * qte, l.quantite_milli);
+    const valeur = sousTotal > 0 ? M.divArrondi(vente.total_centimes * partLigne, sousTotal) : 0;
+    return { ligne: l, quantite: qte, valeur, cout: M.montantLigne(l.cout_unitaire_centimes, qte) };
+  });
+  // Dernier retour qui rend tout : il prend exactement ce qui reste (pas de centime perdu dans les arrondis).
+  const restantApres = db.prepare(
+    `SELECT COALESCE(SUM(l.quantite_milli - COALESCE((SELECT SUM(r.quantite_milli) FROM lignes_retour r WHERE r.ligne_vente_id = l.id), 0)), 0) AS q
+     FROM lignes_vente l WHERE l.vente_id = ?`
+  ).get(vente.id).q - lignes.reduce((t, l) => t + l.quantite, 0);
+  if (restantApres === 0) {
+    const dejaRendu = db.prepare("SELECT COALESCE(SUM(valeur_centimes),0) AS v FROM retours WHERE vente_id = ?").get(vente.id).v;
+    const ecart = vente.total_centimes - dejaRendu - lignes.reduce((t, l) => t + l.valeur, 0);
+    lignes[lignes.length - 1].valeur += ecart;
+  }
+  const valeur = lignes.reduce((t, l) => t + l.valeur, 0);
+  const reductionCredit = Math.min(valeur, vente.reste_du_centimes);
+  const remboursableMax = Math.min(valeur - reductionCredit, vente.paye_centimes - dejaRembourse(db, vente.id));
+  return { vente, lignes, valeur, reductionCredit, remboursableMax: Math.max(remboursableMax, 0) };
+}
+
+function dejaRembourse(db, venteId) {
+  return db.prepare("SELECT COALESCE(SUM(rembourse_centimes),0) AS r FROM retours WHERE vente_id = ?").get(venteId).r;
+}
+
+// Aperçu sans rien écrire (pour l'écran).
+function apercuRetour(db, utilisateur, demande) {
+  exigerRole(utilisateur, ROLES_RETOUR, "faire un retour");
+  const c = calculerRetour(db, demande || {});
+  return {
+    valeurCentimes: c.valeur, reductionCreditCentimes: c.reductionCredit, remboursableMaxCentimes: c.remboursableMax,
+    lignes: c.lignes.map((l) => ({ ligneVenteId: l.ligne.id, nom: l.ligne.nom, quantiteMilli: l.quantite, valeurCentimes: l.valeur })),
+  };
+}
+
+function enregistrerRetour(db, utilisateur, demande) {
+  exigerRole(utilisateur, ROLES_RETOUR, "faire un retour");
+  if (!demande || typeof demande.id !== "string" || demande.id.length < 8) {
+    throw new ErreurMetier("ID_MANQUANT", "Le retour doit avoir un identifiant unique.");
+  }
+  const motif = String(demande.motif ?? "").trim();
+  if (!motif) throw new ErreurMetier("MOTIF_REQUIS", "Le motif du retour est obligatoire.");
+  const existant = db.prepare("SELECT vente_id FROM retours WHERE id = ?").get(demande.id);
+  if (existant) return { vente: lireVente(db, existant.vente_id), retourId: demande.id, dejaEnregistre: true };
+
+  return transaction(db, () => {
+    const c = calculerRetour(db, demande);
+    const rembourse = demande.rembourseCentimes === undefined || demande.rembourseCentimes === null
+      ? c.remboursableMax
+      : entier(demande.rembourseCentimes, "rembourseCentimes");
+    if (rembourse > c.remboursableMax) {
+      throw new ErreurMetier("REMBOURSEMENT_TROP_ELEVE",
+        `Remboursement maximum : ${(c.remboursableMax / 100).toFixed(2)} HTG.`);
+    }
+    const v = c.vente;
+    const creeLe = maintenant();
+    const coutTotal = c.lignes.reduce((t, l) => t + l.cout, 0);
+    const taxe = v.total_centimes > 0 ? M.divArrondi(v.taxe_centimes * (c.reductionCredit + rembourse), v.total_centimes) : 0;
+    db.prepare(
+      `INSERT INTO retours (id, vente_id, valeur_centimes, reduction_credit_centimes, rembourse_centimes, taxe_centimes,
+         cout_centimes, motif, utilisateur_id, cree_le) VALUES (?,?,?,?,?,?,?,?,?,?)`
+    ).run(demande.id, v.id, c.valeur, c.reductionCredit, rembourse, taxe, coutTotal, motif, utilisateur.id, creeLe);
+
+    for (const l of c.lignes) {
+      db.prepare(
+        `INSERT INTO lignes_retour (id, retour_id, ligne_vente_id, produit_id, quantite_milli, valeur_centimes, cout_centimes)
+         VALUES (?,?,?,?,?,?,?)`
+      ).run(randomUUID(), demande.id, l.ligne.id, l.ligne.produit_id, l.quantite, l.valeur, l.cout);
+      const produit = db.prepare("SELECT * FROM produits WHERE id = ?").get(l.ligne.produit_id);
+      const st = lireStock(db, v.magasin_id, produit);
+      const nouvelleQte = st.quantite + l.quantite;
+      const nouveauCout = M.coutMoyenApresEntree(Math.max(st.quantite, 0), st.coutMoyen, l.quantite, l.ligne.cout_unitaire_centimes);
+      ecrireStock(db, v.magasin_id, produit.id, nouvelleQte, nouveauCout);
+      const mouvementId = ajouterMouvement(db, {
+        magasinId: v.magasin_id, produitId: produit.id, type: "RETOUR", quantite: l.quantite,
+        cout: l.ligne.cout_unitaire_centimes, stockApres: nouvelleQte, operationId: demande.id,
+        motif: `Retour ${v.numero} : ${motif}`, utilisateurId: utilisateur.id, creeLe,
+      });
+      ajouterOutbox(db, "MOUVEMENT_STOCK", mouvementId,
+        { ...db.prepare("SELECT * FROM mouvements_stock WHERE id = ?").get(mouvementId) }, creeLe);
+    }
+    if (c.reductionCredit > 0) {
+      const reste = v.reste_du_centimes - c.reductionCredit;
+      db.prepare("UPDATE ventes SET reste_du_centimes = ?, statut_paiement = ? WHERE id = ?")
+        .run(reste, reste === 0 ? "PAYEE" : v.paye_centimes > 0 ? "PARTIELLE" : "CREDIT", v.id);
+    }
+    ajouterOutbox(db, "RETOUR", demande.id, {
+      ...db.prepare("SELECT * FROM retours WHERE id = ?").get(demande.id),
+      lignes: db.prepare("SELECT * FROM lignes_retour WHERE retour_id = ?").all(demande.id).map((x) => ({ ...x })),
+    }, creeLe);
+    db.prepare("INSERT INTO journal_audit (id, action, utilisateur_id, details, cree_le) VALUES (?,?,?,?,?)")
+      .run(randomUUID(), "RETOUR", utilisateur.id, JSON.stringify({ retourId: demande.id, venteId: v.id, valeur: c.valeur,
+        reductionCredit: c.reductionCredit, rembourse }), creeLe);
+    return {
+      vente: lireVente(db, v.id), retourId: demande.id, valeurCentimes: c.valeur,
+      reductionCreditCentimes: c.reductionCredit, rembourseCentimes: rembourse,
+      lignes: c.lignes.map((l) => ({ produitId: l.ligne.produit_id, quantiteMilli: l.quantite })),
+    };
+  });
+}
+
 // Total restant dû par un client, toutes ventes confondues.
 function soldeClient(db, clientId) {
   const r = db.prepare(
@@ -375,7 +508,11 @@ function lireVente(db, id) {
   if (!vente) return null;
   return {
     ...vente,
-    lignes: db.prepare("SELECT * FROM lignes_vente WHERE vente_id = ? ORDER BY position").all(id).map((x) => ({ ...x })),
+    lignes: db.prepare(
+      `SELECT l.*, COALESCE((SELECT SUM(r.quantite_milli) FROM lignes_retour r WHERE r.ligne_vente_id = l.id), 0) AS quantite_rendue_milli
+       FROM lignes_vente l WHERE l.vente_id = ? ORDER BY l.position`
+    ).all(id).map((x) => ({ ...x })),
+    retours: db.prepare("SELECT * FROM retours WHERE vente_id = ? ORDER BY cree_le").all(id).map((x) => ({ ...x })),
     paiements: db.prepare("SELECT * FROM paiements WHERE vente_id = ? ORDER BY cree_le, id").all(id).map((x) => ({ ...x })),
     mouvements: db.prepare("SELECT * FROM mouvements_stock WHERE operation_id = ? ORDER BY cree_le, id").all(id).map((x) => ({ ...x })),
   };
@@ -390,7 +527,7 @@ function stockDepuisMouvements(db, magasinId, produitId) {
 
 module.exports = {
   creerProduit, entreeStock, enregistrerVente, lireVente, stockDepuisMouvements, _hooksTest,
-  enregistrerPaiementCredit, soldeClient, annulerVente,
+  enregistrerPaiementCredit, soldeClient, annulerVente, apercuRetour, enregistrerRetour,
   // utilitaires internes partagés avec produitsService
   exigerRole, lireStock, ecrireStock, ajouterMouvement, ajouterOutbox, ROLES_STOCK,
 };
