@@ -53,10 +53,11 @@ Dernière mise à jour : 28/11/2026
 ## État actuel (28/11/2026)
 - Ajouté dans `electron/db/` (sur le PC de l'utilisateur) : schéma SQLite v1, `enregistrerVente` atomique et idempotente, `entreeStock` avec coût moyen pondéré, calculs en entiers, 15 tests (`npm test`).
 - Pas encore branché sur l'interface : la caisse utilise toujours `localStorage`.
-- Tests exécutés dans le cloud (Node 22.23, Linux) : 15/15 réussis. Pas encore exécutés sur Windows ni dans Electron.
+- Tests : 15/15 réussis dans le cloud (Node 22, Linux) et sur le PC Windows (Node 24.21). Pas encore exécutés dans Electron.
 - Interprétation retenue : « Python pour ce projet » = serveur en Python ; la caisse reste en Electron/JS.
 
-- Dépôt GitHub privé `Amanda-Forest/POS-bruDa` : premier commit poussé sur `main` le 28/11/2026. Le dossier `Vente/css/icons/` (SVG Bootstrap non utilisés) est exclu.
+- Dépôt GitHub privé `Amanda-Forest/POS-bruDa` : premier commit poussé sur `main` le 28/11/2026.
+- Le dossier du PC est un clone Git à jour de `main` (récupération OK ; envoi depuis le PC pas encore authentifié). Le dossier `Vente/css/icons/` (SVG Bootstrap non utilisés) est exclu.
 
 ## Problèmes connus
 - Mots de passe locaux encore en clair (`ComptesStorage.js`) : à hacher lors du branchement des comptes sur SQLite.
