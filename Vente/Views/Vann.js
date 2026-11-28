@@ -2190,6 +2190,11 @@ async function confirmerPeye() {
                     paiement:
                         "ESPECES",
 
+                    venteId:
+                        enregistrement.vente?.id
+                        ||
+                        null,
+
                     statut:
                         "PAYEE",
 
@@ -5382,6 +5387,11 @@ async function traiterKredi() {
 
                     paiement:
                         "KREDI",
+
+                    venteId:
+                        enregistrementKredi.vente?.id
+                        ||
+                        null,
 
                     statut:
                         "KREDI",

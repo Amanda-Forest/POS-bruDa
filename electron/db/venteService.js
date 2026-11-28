@@ -256,6 +256,62 @@ function enregistrerVente(db, utilisateur, demande) {
   });
 }
 
+// ---------------------------------------------------------------------------
+// Paiement d'une partie (ou du reste) d'une vente à crédit.
+// demande = { id: UUID du paiement (anti-doublon), venteId, mode, devise, montantCentimes }
+// Le paiement ne peut pas dépasser le reste dû ; le reste reste en crédit.
+// ---------------------------------------------------------------------------
+function enregistrerPaiementCredit(db, utilisateur, demande) {
+  exigerRole(utilisateur, ROLES_VENTE, "encaisser un paiement");
+  const config = lireConfig(db);
+  if (!demande || typeof demande.id !== "string" || demande.id.length < 8) {
+    throw new ErreurMetier("ID_MANQUANT", "Le paiement doit avoir un identifiant unique.");
+  }
+  const existant = db.prepare("SELECT vente_id FROM paiements WHERE id = ?").get(demande.id);
+  if (existant) return { vente: lireVente(db, existant.vente_id), dejaEnregistre: true };
+
+  const devise = String(demande.devise || "HTG").toUpperCase();
+  if (!DEVISES.has(devise)) throw new ErreurMetier("DEVISE_INVALIDE", `Devise non acceptée : ${demande.devise}`);
+  const montant = entier(demande.montantCentimes, "montantCentimes", { min: 1 });
+  let taux = 100;
+  if (devise === "USD") {
+    taux = Number(config.taux_usd_htg_centimes);
+    if (!Number.isSafeInteger(taux) || taux <= 0) throw new ErreurMetier("TAUX_MANQUANT", "Le taux USD/HTG n'est pas configuré.");
+  }
+  const montantHtg = M.versHtg(montant, taux);
+
+  return transaction(db, () => {
+    const vente = db.prepare("SELECT * FROM ventes WHERE id = ?").get(demande.venteId);
+    if (!vente) throw new ErreurMetier("VENTE_INCONNUE", "Vente introuvable.");
+    if (vente.statut !== "VALIDEE") throw new ErreurMetier("VENTE_ANNULEE", "Cette vente est annulée.");
+    if (vente.reste_du_centimes <= 0) throw new ErreurMetier("DEJA_PAYEE", "Cette vente est déjà entièrement payée.");
+    if (montantHtg > vente.reste_du_centimes) {
+      throw new ErreurMetier("PAIEMENT_TROP_ELEVE",
+        `Le paiement (${(montantHtg / 100).toFixed(2)} HTG) dépasse le reste dû (${(vente.reste_du_centimes / 100).toFixed(2)} HTG).`);
+    }
+    const creeLe = maintenant();
+    db.prepare(
+      `INSERT INTO paiements (id, vente_id, mode, devise, montant_devise_centimes, taux_htg_centimes,
+         montant_htg_centimes, utilisateur_id, cree_le) VALUES (?,?,?,?,?,?,?,?,?)`
+    ).run(demande.id, vente.id, String(demande.mode || "CASH"), devise, montant, taux, montantHtg, utilisateur.id, creeLe);
+    const reste = vente.reste_du_centimes - montantHtg;
+    db.prepare("UPDATE ventes SET paye_centimes = paye_centimes + ?, reste_du_centimes = ?, statut_paiement = ? WHERE id = ?")
+      .run(montantHtg, reste, reste === 0 ? "PAYEE" : "PARTIELLE", vente.id);
+    const paiement = { ...db.prepare("SELECT * FROM paiements WHERE id = ?").get(demande.id) };
+    ajouterOutbox(db, "PAIEMENT_CREDIT", demande.id, paiement, creeLe);
+    return { vente: lireVente(db, vente.id), dejaEnregistre: false };
+  });
+}
+
+// Total restant dû par un client, toutes ventes confondues.
+function soldeClient(db, clientId) {
+  const r = db.prepare(
+    `SELECT COUNT(*) AS ventes, COALESCE(SUM(reste_du_centimes), 0) AS reste
+     FROM ventes WHERE client_id = ? AND statut = 'VALIDEE' AND reste_du_centimes > 0`
+  ).get(clientId);
+  return { ventesAvecReste: r.ventes, resteDuCentimes: r.reste };
+}
+
 function lireVente(db, id) {
   const vente = db.prepare("SELECT * FROM ventes WHERE id = ?").get(id);
   if (!vente) return null;
@@ -276,6 +332,7 @@ function stockDepuisMouvements(db, magasinId, produitId) {
 
 module.exports = {
   creerProduit, entreeStock, enregistrerVente, lireVente, stockDepuisMouvements, _hooksTest,
+  enregistrerPaiementCredit, soldeClient,
   // utilitaires internes partagés avec produitsService
   exigerRole, lireStock, ecrireStock, ajouterMouvement, ajouterOutbox, ROLES_STOCK,
 };

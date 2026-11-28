@@ -6,6 +6,14 @@ import {
     getTransactionById
 } from "../Donnees/Storage.js";
 
+import {
+    apiDisponible,
+    appeler,
+    versCentimes
+} from "../Donnees/posApi.js";
+
+import { notify } from "../controllers/Notifications.js";
+
 // ============================================================
 // MODULE ENPRIMRI KREDI
 // ============================================================
@@ -574,7 +582,7 @@ function initialiserConfirmerPaiement() {
 
 
     bouton.onclick =
-        function () {
+        async function () {
 
             if (!transactionSelectionnee) {
 
@@ -602,6 +610,67 @@ function initialiserConfirmerPaiement() {
             ) {
 
                 return;
+
+            }
+
+
+            // ----------------------------------------
+            // BASE LOCALE D'ABORD (source de vérité)
+            // Le reste dû reste en crédit jusqu'au solde.
+            // ----------------------------------------
+
+            const venteId =
+                getTransactionById(
+                    transactionSelectionnee.id
+                )?.venteId;
+
+            if (
+                apiDisponible()
+                &&
+                venteId
+            ) {
+
+                if (bouton.disabled) {
+                    return;
+                }
+
+                bouton.disabled = true;
+
+                try {
+
+                    await appeler(
+                        "enregistrerPaiementCredit",
+                        {
+                            id:
+                                crypto.randomUUID(),
+                            venteId,
+                            mode:
+                                "CASH",
+                            devise:
+                                "HTG",
+                            montantCentimes:
+                                versCentimes(montant)
+                        }
+                    );
+
+                } catch (erreur) {
+
+                    console.error(
+                        "❌ PAIEMENT REFUSÉ PAR LA BASE :",
+                        erreur
+                    );
+
+                    notify.error(
+                        erreur.message
+                    );
+
+                    return;
+
+                } finally {
+
+                    bouton.disabled = false;
+
+                }
 
             }
 

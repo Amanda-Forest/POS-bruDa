@@ -1328,6 +1328,13 @@ export function creerTransaction(
             numero,
 
 
+        // Identifiant de la vente dans la base locale (SQLite).
+        venteId:
+            options.venteId
+            ||
+            null,
+
+
         date:
             new Date().toISOString(),
 

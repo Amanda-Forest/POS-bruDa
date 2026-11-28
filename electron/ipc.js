@@ -148,6 +148,15 @@ function creerApi(db) {
       return ventes.enregistrerVente(db, connecte(), demande);
     },
 
+    enregistrerPaiementCredit(demande) {
+      return ventes.enregistrerPaiementCredit(db, connecte(), demande);
+    },
+
+    soldeClient(clientId) {
+      connecte();
+      return ventes.soldeClient(db, clientId);
+    },
+
     lireVente(id) {
       connecte();
       return ventes.lireVente(db, id);
@@ -195,4 +204,5 @@ module.exports = { creerApi, METHODES: [
   "lireConfiguration", "modifierConfiguration", "listerProduits", "enregistrerVente", "lireVente", "entreeStock",
   "enregistrerProduitInventaire", "desactiverProduit", "etatSynchro",
   "reinitialiserMotDePasse", "changerRole", "desactiverCompte",
+  "enregistrerPaiementCredit", "soldeClient",
 ] };
