@@ -1,0 +1,133 @@
+"use strict";
+// Migrations du stockage local (SQLite). Ne jamais modifier une migration
+// déjà livrée : ajouter une nouvelle entrée à la fin du tableau.
+// La version courante est stockée dans PRAGMA user_version.
+//
+// Conventions :
+//  - montants en centimes entiers (devise de comptabilité : HTG)
+//  - quantités en millièmes entiers (1 unité = 1000)
+//  - taux de taxe en points de base (10 % = 1000)
+//  - identifiants : UUID texte générés par l'appareil
+
+const MIGRATIONS = [
+  // v1
+  `
+  CREATE TABLE config (
+    cle    TEXT PRIMARY KEY,
+    valeur TEXT NOT NULL
+  );
+
+  CREATE TABLE produits (
+    id                  TEXT PRIMARY KEY,
+    reference           TEXT NOT NULL UNIQUE,
+    nom                 TEXT NOT NULL,
+    unite               TEXT NOT NULL DEFAULT 'u',
+    prix_vente_centimes INTEGER NOT NULL CHECK (prix_vente_centimes >= 0),
+    cout_achat_centimes INTEGER NOT NULL DEFAULT 0 CHECK (cout_achat_centimes >= 0),
+    seuil_alerte_milli  INTEGER NOT NULL DEFAULT 0,
+    actif               INTEGER NOT NULL DEFAULT 1,
+    version             INTEGER NOT NULL DEFAULT 1,
+    modifie_le          TEXT NOT NULL
+  );
+
+  -- Stock courant par magasin : cache recalculable depuis mouvements_stock.
+  CREATE TABLE stock (
+    magasin_id          TEXT NOT NULL,
+    produit_id          TEXT NOT NULL REFERENCES produits(id),
+    quantite_milli      INTEGER NOT NULL DEFAULT 0,
+    cout_moyen_centimes INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (magasin_id, produit_id)
+  );
+
+  -- Journal immuable : jamais de UPDATE ni DELETE.
+  CREATE TABLE mouvements_stock (
+    id                    TEXT PRIMARY KEY,
+    magasin_id            TEXT NOT NULL,
+    produit_id            TEXT NOT NULL REFERENCES produits(id),
+    type                  TEXT NOT NULL CHECK (type IN ('ENTREE','VENTE','RETOUR','AJUSTEMENT','TRANSFERT_SORTIE','TRANSFERT_ENTREE')),
+    quantite_milli        INTEGER NOT NULL,          -- signée : + entrée, - sortie
+    cout_unitaire_centimes INTEGER NOT NULL,
+    stock_apres_milli     INTEGER NOT NULL,
+    operation_id          TEXT,                      -- vente, retour, bon d'entrée...
+    motif                 TEXT,
+    utilisateur_id        TEXT NOT NULL,
+    cree_le               TEXT NOT NULL
+  );
+  CREATE INDEX idx_mvt_produit ON mouvements_stock(magasin_id, produit_id, cree_le);
+
+  CREATE TABLE ventes (
+    id                   TEXT PRIMARY KEY,
+    numero               TEXT NOT NULL UNIQUE,
+    entreprise_id        TEXT NOT NULL,
+    magasin_id           TEXT NOT NULL,
+    caisse_id            TEXT NOT NULL,
+    vendeur_id           TEXT NOT NULL,
+    client_id            TEXT,
+    devise               TEXT NOT NULL DEFAULT 'HTG',
+    sous_total_centimes  INTEGER NOT NULL,
+    remise_centimes      INTEGER NOT NULL,
+    taxe_taux_bp         INTEGER NOT NULL,
+    taxe_centimes        INTEGER NOT NULL,
+    total_centimes       INTEGER NOT NULL,
+    cout_total_centimes  INTEGER NOT NULL,
+    paye_centimes        INTEGER NOT NULL,
+    monnaie_rendue_centimes INTEGER NOT NULL,
+    reste_du_centimes    INTEGER NOT NULL,
+    statut               TEXT NOT NULL CHECK (statut IN ('VALIDEE','ANNULEE')),
+    statut_paiement      TEXT NOT NULL CHECK (statut_paiement IN ('PAYEE','PARTIELLE','CREDIT')),
+    cree_le              TEXT NOT NULL
+  );
+  CREATE INDEX idx_ventes_date ON ventes(cree_le);
+  CREATE INDEX idx_ventes_vendeur ON ventes(vendeur_id, cree_le);
+
+  -- Copie figée des informations au moment de la vente.
+  CREATE TABLE lignes_vente (
+    id                     TEXT PRIMARY KEY,
+    vente_id               TEXT NOT NULL REFERENCES ventes(id),
+    position               INTEGER NOT NULL,
+    produit_id             TEXT NOT NULL REFERENCES produits(id),
+    reference              TEXT NOT NULL,
+    nom                    TEXT NOT NULL,
+    unite                  TEXT NOT NULL,
+    quantite_milli         INTEGER NOT NULL CHECK (quantite_milli > 0),
+    prix_unitaire_centimes INTEGER NOT NULL,
+    remise_centimes        INTEGER NOT NULL,
+    total_centimes         INTEGER NOT NULL,
+    cout_unitaire_centimes INTEGER NOT NULL,
+    cout_total_centimes    INTEGER NOT NULL
+  );
+
+  CREATE TABLE paiements (
+    id                    TEXT PRIMARY KEY,
+    vente_id              TEXT NOT NULL REFERENCES ventes(id),
+    mode                  TEXT NOT NULL,
+    devise                TEXT NOT NULL CHECK (devise IN ('HTG','USD')),
+    montant_devise_centimes INTEGER NOT NULL CHECK (montant_devise_centimes > 0),
+    taux_htg_centimes     INTEGER NOT NULL,          -- HTG (centimes) pour 1 unité de devise ; 100 pour HTG
+    montant_htg_centimes  INTEGER NOT NULL,
+    utilisateur_id        TEXT NOT NULL,
+    cree_le               TEXT NOT NULL
+  );
+
+  CREATE TABLE compteurs (
+    nom      TEXT PRIMARY KEY,
+    prochain INTEGER NOT NULL
+  );
+
+  -- File d'envoi vers le serveur. Une ligne reste tant que le serveur
+  -- n'a pas confirmé la réception (envoye_le NULL).
+  CREATE TABLE sync_outbox (
+    id          TEXT PRIMARY KEY,               -- = identifiant d'idempotence côté serveur
+    type        TEXT NOT NULL,
+    entite_id   TEXT NOT NULL,
+    payload     TEXT NOT NULL,
+    cree_le     TEXT NOT NULL,
+    tentatives  INTEGER NOT NULL DEFAULT 0,
+    derniere_erreur TEXT,
+    envoye_le   TEXT
+  );
+  CREATE INDEX idx_outbox_attente ON sync_outbox(envoye_le, cree_le);
+  `,
+];
+
+module.exports = { MIGRATIONS };

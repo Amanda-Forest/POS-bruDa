@@ -1,0 +1,1176 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1"
+    >
+
+    <title>SOFT-VANN</title>
+
+
+    <!-- ========================================= -->
+    <!-- CSS -->
+    <!-- ========================================= -->
+
+    <link
+        rel="stylesheet"
+        href="stylet.css"
+    >
+
+    <link
+        rel="stylesheet"
+        href="Vente/css/bootstrap.min.css"
+    >
+
+    <!-- <link
+        rel="stylesheet"
+        href="Vente/css/icons.css"
+    > -->
+
+
+    <style>
+
+        body {
+            padding-bottom: 100px;
+        }
+
+
+        /* ===================================== */
+        /* PROFIL UTILISATEUR */
+        /* ===================================== */
+
+        .user-profile {
+
+            padding-left: 15px;
+
+            border-left:
+                1px solid #dee2e6;
+
+        }
+
+
+        .user-profile img {
+
+            object-fit: cover;
+
+        }
+
+
+        #nomUtilisateurConnecte {
+
+            white-space: nowrap;
+
+        }
+
+
+        #roleUtilisateurConnecte {
+
+            font-size: 11px;
+
+        }
+
+
+        /* ===================================== */
+        /* BARRE ACTIONS */
+        /* ===================================== */
+
+        #barActionsVente {
+
+            position: fixed;
+
+            bottom: 0;
+
+            left: 0;
+
+            width: 100%;
+
+            z-index: 9999;
+
+            background: #f8f9fa;
+
+            border-top:
+                1px solid #dee2e6;
+
+            box-shadow:
+                0 -3px 10px
+                rgba(0, 0, 0, 0.15);
+
+            padding: 8px 12px;
+
+        }
+
+
+        @media (max-width: 576px) {
+
+            .user-profile {
+
+                border-left: none;
+
+                padding-left: 0;
+
+            }
+
+        }
+
+    </style>
+
+</head>
+
+
+<body>
+
+
+<!-- ================================================= -->
+<!-- NAVBAR -->
+<!-- ================================================= -->
+
+<nav
+    class="navbar navbar-expand-lg bg-light navbar-light shadow-sm"
+>
+
+    <div class="container-fluid">
+
+
+        <!-- LOGO -->
+
+        <img
+            src="Vente/images/softinfo.png"
+            alt="logo"
+            height="60"
+        >
+
+
+        <!-- NOM APPLICATION -->
+
+        <a
+            class="navbar-brand fw-bold text-primary mx-3"
+            href="#"
+        >
+            SOFT-VANN
+        </a>
+
+
+        <!-- MENU MOBILE -->
+
+        <button
+            class="navbar-toggler"
+            type="button"
+            data-bs-toggle="collapse"
+            data-bs-target="#menu"
+            aria-controls="menu"
+            aria-expanded="false"
+            aria-label="Toggle navigation"
+        >
+
+            <span class="navbar-toggler-icon"></span>
+
+        </button>
+
+
+        <!-- ========================================= -->
+        <!-- MENU -->
+        <!-- ========================================= -->
+
+        <div
+            class="collapse navbar-collapse"
+            id="menu"
+        >
+
+
+            <!-- NAVIGATION DYNAMIQUE -->
+
+            <ul
+                class="navbar-nav ms-auto gap-lg-2 navigation-js"
+            >
+            </ul>
+
+
+            <!-- ===================================== -->
+            <!-- UTILISATEUR CONNECTE -->
+            <!-- ===================================== -->
+
+            <div
+                class="
+                    user-profile
+                    d-flex
+                    align-items-center
+                    gap-2
+                    ms-lg-3
+                    mt-3
+                    mt-lg-0
+                "
+            >
+
+                <!-- PHOTO -->
+
+                <img
+                    src="Vente/images/user.avif"
+                    class="rounded-circle"
+                    alt="user"
+                    width="40"
+                    height="40"
+                >
+
+
+                <!-- NOM + ROLE -->
+
+                <div
+                    class="d-flex flex-column"
+                >
+
+                    <span
+                        id="nomUtilisateurConnecte"
+                        class="fw-semibold"
+                    >
+                        Chargement...
+                    </span>
+
+                    <small
+                        id="roleUtilisateurConnecte"
+                        class="text-muted"
+                    >
+                    </small>
+
+                </div>
+
+
+                <!-- ================================= -->
+                <!-- BOUTON DECONNEXION -->
+                <!-- ================================= -->
+
+                <button
+                    type="button"
+                    id="btnDeconnexion"
+                    class="
+                        btn
+                        btn-outline-danger
+                        btn-sm
+                        ms-2
+                    "
+                    title="Déconnexion"
+                >
+
+                    Dekoneksyon
+
+                </button>
+
+            </div>
+
+
+        </div>
+
+    </div>
+
+</nav>
+
+
+<!-- ================================================= -->
+<!-- ZONE HEADER -->
+<!-- ================================================= -->
+
+<div
+    class="
+        container-fluid
+        my-2
+        js-container
+    "
+>
+</div>
+
+
+<!-- ================================================= -->
+<!-- ZONE PRINCIPALE -->
+<!-- ================================================= -->
+
+<div
+    class="
+        container-fluid
+        js-ajouteArticle
+        vente-page
+    "
+>
+</div>
+
+
+<!-- ================================================= -->
+<!-- STATISTIQUES -->
+<!-- ================================================= -->
+
+<div
+    class="
+        container-fluid
+        bar-calcul
+    "
+>
+
+    <div
+        class="
+            container-fluid
+            bg-light
+            border-top
+            py-3
+            shadow-sm
+        "
+    >
+
+        <div
+            class="
+                row
+                align-items-center
+                text-center
+            "
+        >
+
+
+            <!-- RETOUR -->
+
+            <div
+                class="
+                    col-12
+                    col-md-2
+                    text-md-start
+                    mb-2
+                    mb-md-0
+                "
+            >
+
+                <button
+                    type="button"
+                    class="
+                        btn
+                        bg-warning
+                        text-danger
+                        fw-bold
+                    "
+                >
+                    Retou
+                </button>
+
+            </div>
+
+
+            <!-- STATISTIQUES -->
+
+            <div
+                class="col-12 col-md-8"
+            >
+
+                <div
+                    class="row g-2"
+                >
+
+
+                    <!-- TOTAL -->
+
+                    <div class="col-6 col-md">
+
+                        <small
+                            class="
+                                text-muted
+                                d-block
+                            "
+                        >
+                            TOTAL
+                        </small>
+
+                        <span
+                            class="
+                                fw-bold
+                                fs-5
+                                js-total
+                            "
+                        >
+                            0 HTG
+                        </span>
+
+                    </div>
+
+
+                    <!-- TAKS -->
+
+                    <div class="col-6 col-md">
+
+                        <small
+                            class="
+                                text-muted
+                                d-block
+                            "
+                        >
+                            TAKS
+                        </small>
+
+                        <span
+                            class="
+                                fw-bold
+                                fs-5
+                                js-taks
+                            "
+                        >
+                            0 HTG
+                        </span>
+
+                    </div>
+
+
+                    <!-- REMIZ -->
+
+                    <div class="col-6 col-md">
+
+                        <small
+                            class="
+                                text-muted
+                                d-block
+                            "
+                        >
+                            REMIZ
+                        </small>
+
+                        <span
+                            class="
+                                fw-bold
+                                fs-5
+                                js-remiz
+                            "
+                        >
+                            0 HTG
+                        </span>
+
+                    </div>
+
+
+                    <!-- RABE -->
+
+                    <div class="col-6 col-md">
+
+                        <small
+                            class="
+                                text-muted
+                                d-block
+                            "
+                        >
+                            RABE
+                        </small>
+
+                        <span
+                            class="
+                                fw-bold
+                                fs-5
+                                js-rabe
+                            "
+                        >
+                            0 HTG
+                        </span>
+
+                    </div>
+
+
+                    <!-- SOUS TOTAL -->
+
+                    <div class="col-12 col-md">
+
+                        <small
+                            class="
+                                text-muted
+                                d-block
+                            "
+                        >
+                            SOUS TOTAL
+                        </small>
+
+                        <span
+                            class="
+                                fw-bold
+                                fs-5
+                                js-sous-total
+                            "
+                        >
+                            0 HTG
+                        </span>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <!-- GRAND TOTAL -->
+
+            <div
+                class="
+                    col-12
+                    col-md-2
+                    mt-2
+                    mt-md-0
+                "
+            >
+
+                <div
+                    class="
+                        bg-primary
+                        text-white
+                        rounded
+                        p-1
+                    "
+                >
+
+                    <small class="d-block">
+                        GRAND TOTAL
+                    </small>
+
+                    <div
+                        class="
+                            fw-bold
+                            fs-3
+                            js-grand-total
+                        "
+                    >
+                        0 HTG
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<!-- ================================================= -->
+<!-- MODAL RABE -->
+<!-- ================================================= -->
+
+<!-- ================================================= -->
+<!-- MODAL RABE -->
+<!-- ================================================= -->
+
+<div
+    class="modal fade"
+    id="modalRabe"
+    tabindex="-1"
+    aria-hidden="true"
+>
+
+    <div class="modal-dialog modal-dialog-centered">
+
+        <div class="modal-content">
+
+            <!-- HEADER -->
+
+            <div class="modal-header bg-warning">
+
+                <h5 class="modal-title fw-bold">
+                    RABE / REMISE
+                </h5>
+
+                <button
+                    type="button"
+                    class="btn-close"
+                    data-bs-dismiss="modal"
+                ></button>
+
+            </div>
+
+
+            <!-- BODY -->
+
+            <div class="modal-body">
+
+                <!-- TYPE CLIENT -->
+
+                <div class="mb-3">
+
+                    <label
+                        for="typeClientRabais"
+                        class="form-label fw-bold"
+                    >
+                        Type kliyan
+                    </label>
+
+                    <select
+                        id="typeClientRabais"
+                        class="form-select"
+                    >
+
+                        <option value="normal">
+                            Client Normal
+                        </option>
+
+                        <option value="detail">
+                            Détaillant
+                        </option>
+
+                        <option value="grossiste">
+                            Grossiste
+                        </option>
+
+                        <option value="clientSpecial">
+                            Client Spécial
+                        </option>
+
+                    </select>
+
+                </div>
+
+
+                <!-- TAUX / MONTAN RABE -->
+
+                <div class="mb-3">
+
+                    <label
+                        for="tauxRabe"
+                        id="labelTauxRabe"
+                        class="form-label fw-bold"
+                    >
+                        Taux RABÈ (%)
+                    </label>
+
+                    <div class="input-group">
+
+                        <input
+                            type="number"
+                            id="tauxRabe"
+                            class="form-control"
+                            min="0"
+                            max="100"
+                            step="0.01"
+                            value="0"
+                        >
+
+                        <span
+                            id="uniteRabe"
+                            class="input-group-text"
+                        >
+                            %
+                        </span>
+
+                    </div>
+
+                </div>
+
+
+                <!-- MONTANT CALCULE -->
+
+                <div class="mb-3">
+
+                    <label
+                        class="form-label fw-bold"
+                    >
+                        Montan Rabe
+                    </label>
+
+                    <div
+                        id="montantRabeCalcule"
+                        class="
+                            form-control
+                            bg-light
+                            fw-bold
+                        "
+                    >
+                        0 HTG
+                    </div>
+
+                </div>
+
+
+                <!-- INFORMATION -->
+
+                <div
+                    class="
+                        alert
+                        alert-info
+                        py-2
+                        mb-0
+                    "
+                >
+
+                    <small>
+
+                        Pou Client Normal,
+                        Détaillant ak Grossiste,
+                        rabè a itilize pousantaj ki soti
+                        nan <strong>Configuration</strong>.
+
+                        <br>
+
+                        Pou Client Spécial,
+                        administratè a ka defini yon
+                        montan dirèkteman an <strong>HTG</strong>.
+
+                    </small>
+
+                </div>
+
+            </div>
+
+
+            <!-- FOOTER -->
+
+            <div class="modal-footer">
+
+                <button
+                    type="button"
+                    class="btn btn-secondary"
+                    data-bs-dismiss="modal"
+                >
+                    ANILE
+                </button>
+
+                <button
+                    type="button"
+                    id="confirmerRabe"
+                    class="
+                        btn
+                        btn-warning
+                        fw-bold
+                    "
+                >
+                    APLIKE RABE
+                </button>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+<!-- ================================================= -->
+<!-- MODAL KREDI -->
+<!-- ================================================= -->
+
+<div
+    class="modal fade"
+    id="modalKredi"
+    tabindex="-1"
+    aria-hidden="true"
+>
+
+    <div
+        class="
+            modal-dialog
+            modal-dialog-centered
+        "
+    >
+
+        <div class="modal-content">
+
+
+            <div
+                class="
+                    modal-header
+                    bg-primary
+                    text-white
+                "
+            >
+
+                <h5
+                    class="
+                        modal-title
+                        fw-bold
+                    "
+                >
+                    VANN SOU KREDI
+                </h5>
+
+
+                <button
+                    type="button"
+                    class="
+                        btn-close
+                        btn-close-white
+                    "
+                    data-bs-dismiss="modal"
+                ></button>
+
+            </div>
+
+
+            <div class="modal-body">
+
+
+                <!-- NOM CLIENT -->
+
+                <div class="mb-3">
+
+                    <label
+                        for="nomClientKredi"
+                        class="form-label"
+                    >
+                        Non kliyan
+                    </label>
+
+                    <input
+                        type="text"
+                        id="nomClientKredi"
+                        class="form-control"
+                        placeholder="Egzanp: Jean Pierre"
+                    >
+
+                </div>
+
+
+                <!-- TELEPHONE -->
+
+                <div class="mb-3">
+
+                    <label
+                        for="telephoneClientKredi"
+                        class="form-label"
+                    >
+                        Telefòn
+                    </label>
+
+                    <input
+                        type="text"
+                        id="telephoneClientKredi"
+                        class="form-control"
+                        placeholder="Egzanp: 37xx-xxxx"
+                    >
+
+                </div>
+
+
+                <!-- MONTANT -->
+
+                <div>
+
+                    <label
+                        for="montantPayeKredi"
+                        class="form-label"
+                    >
+                        Montan kliyan peye kounye a
+                    </label>
+
+                    <input
+                        type="number"
+                        id="montantPayeKredi"
+                        class="form-control"
+                        min="0"
+                        step="0.01"
+                        value="0"
+                    >
+
+                </div>
+
+            </div>
+
+
+            <div class="modal-footer">
+
+                <button
+                    type="button"
+                    class="btn btn-secondary"
+                    data-bs-dismiss="modal"
+                >
+                    ANILE
+                </button>
+
+
+                <button
+                    type="button"
+                    id="confirmerKredi"
+                    class="
+                        btn
+                        btn-primary
+                        fw-bold
+                    "
+                >
+                    ANREJISTRE KREDI
+                </button>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<!-- ================================================= -->
+<!-- BARRE ACTIONS -->
+<!-- ================================================= -->
+
+<div
+    id="barActionsVente"
+    class="
+        container-fluid
+        position-fixed
+        bottom-0
+        start-0
+        bg-light
+        border-top
+        shadow-lg
+        py-2
+    "
+>
+
+
+    <div
+        class="
+            d-flex
+            justify-content-between
+            align-items-center
+        "
+    >
+
+
+        <!-- GAUCHE -->
+
+        <div class="d-flex gap-2">
+
+            <button
+                id="btnRabe"
+                type="button"
+                class="
+                    btn
+                    btn-warning
+                    fw-bold
+                "
+            >
+                RABE
+            </button>
+
+
+            <button
+                id="btnAppliquerTaks"
+                type="button"
+                class="
+                    btn
+                    btn-info
+                    fw-bold
+                "
+            >
+                APLIKE TAKS 10%
+            </button>
+
+
+            <button
+                id="btnRetireTaks"
+                type="button"
+                class="
+                    btn
+                    btn-secondary
+                    fw-bold
+                "
+            >
+                RETIRE TAKS
+            </button>
+
+        </div>
+
+
+        <!-- DROITE -->
+
+        <div class="d-flex gap-2">
+
+            <button
+                id="btnKredi"
+                type="button"
+                class="
+                    btn
+                    btn-primary
+                    fw-bold
+                    px-5
+                "
+            >
+                KREDI
+            </button>
+
+
+            <button
+                id="btnPeye"
+                type="button"
+                class="
+                    btn
+                    btn-success
+                    fw-bold
+                    px-5
+                    py-3
+                "
+                style="font-size:1.2rem;"
+            >
+                PEYE
+            </button>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<!-- ================================================= -->
+<!-- BOOTSTRAP -->
+<!-- ================================================= -->
+
+<script
+    src="Vente/js/bootstrap.bundle.min.js"
+></script>
+
+
+<!-- ================================================= -->
+<!-- UTILISATEUR + DECONNEXION -->
+<!-- ================================================= -->
+
+<script type="module">
+
+    import {
+
+        getUtilisateurConnecte,
+
+        deconnecter
+
+    }
+    from "./Vente/Donnees/ComptesStorage.js";
+
+
+    // =============================================
+    // ELEMENTS
+    // =============================================
+
+    const nomElement =
+        document.querySelector(
+            "#nomUtilisateurConnecte"
+        );
+
+
+    const roleElement =
+        document.querySelector(
+            "#roleUtilisateurConnecte"
+        );
+
+
+    const btnDeconnexion =
+        document.querySelector(
+            "#btnDeconnexion"
+        );
+
+
+    // =============================================
+    // AFFICHER UTILISATEUR
+    // =============================================
+
+    const utilisateur =
+        getUtilisateurConnecte();
+
+
+    if (utilisateur) {
+
+        if (nomElement) {
+
+            nomElement.textContent =
+                utilisateur.nom
+                ||
+                utilisateur.username
+                ||
+                "Utilisateur";
+
+        }
+
+
+        if (roleElement) {
+
+            roleElement.textContent =
+                utilisateur.role ===
+                "administrateur"
+
+                    ? "Administrateur"
+
+                    : "Caissier";
+
+        }
+
+    }
+
+    else {
+
+        if (nomElement) {
+
+            nomElement.textContent =
+                "Utilisateur";
+
+        }
+
+
+        if (roleElement) {
+
+            roleElement.textContent =
+                "Non connecté";
+
+        }
+
+    }
+
+
+    // =============================================
+    // DECONNEXION
+    // =============================================
+
+    if (btnDeconnexion) {
+
+        btnDeconnexion.addEventListener(
+            "click",
+            () => {
+
+                const confirmer =
+                    confirm(
+                        "Voulez-vous vraiment vous déconnecter ?"
+                    );
+
+
+                if (!confirmer) {
+
+                    return;
+
+                }
+
+
+                deconnecter();
+
+
+                // index.html se nan rasin pwojè a
+
+                window.location.href =
+                    "index.html";
+
+            }
+        );
+
+    }
+
+</script>
+
+
+<!-- ================================================= -->
+<!-- CHART.JS -->
+<!-- ================================================= -->
+
+<script
+    src="https://cdn.jsdelivr.net/npm/chart.js"
+></script>
+
+
+<!-- ================================================= -->
+<!-- CONTROLLER PRINCIPAL -->
+<!-- ================================================= -->
+
+<script
+    type="module"
+    src="Vente/controllers/Controllers.js"
+></script>
+
+
+</body>
+
+</html>

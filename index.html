@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+
+<html lang="fr">
+
+<head>
+<meta charset="UTF-8">
+
+<meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+>
+
+<title>
+    Connexion | SOFT-VANN
+</title>
+
+
+<!-- ==================================================
+     STYLE LOGIN — INSPIRATION INSTAGRAM
+================================================== -->
+
+<style>
+
+    * {
+        box-sizing: border-box;
+    }
+
+
+    html,
+    body {
+
+        margin: 0;
+        padding: 0;
+
+        width: 100%;
+        min-height: 100%;
+
+    }
+
+
+    body {
+
+        font-family:
+            -apple-system,
+            BlinkMacSystemFont,
+            "Segoe UI",
+            Roboto,
+            Helvetica,
+            Arial,
+            sans-serif;
+
+        background: #fafafa;
+
+        color: #262626;
+
+    }
+
+
+    /* ==================================================
+       CONTENEUR PRINCIPAL
+    ================================================== */
+
+    #appLogin {
+
+        min-height: 100vh;
+
+        display: flex;
+
+        justify-content: center;
+
+        align-items: center;
+
+        padding: 20px;
+
+    }
+
+
+    /* ==================================================
+       ZONE LOGIN
+    ================================================== */
+
+    .login-page {
+
+        width: 100%;
+
+        min-height: 100vh;
+
+        display: flex;
+
+        justify-content: center;
+
+        align-items: center;
+
+        padding: 20px;
+
+    }
+
+
+    .login-container {
+
+        width: 100%;
+
+        max-width: 900px;
+
+        display: flex;
+
+        justify-content: center;
+
+        align-items: center;
+
+        gap: 50px;
+
+    }
+
+
+    /* ==================================================
+       LOGO / PRESENTATION
+    ================================================== */
+
+    .login-brand {
+
+        width: 420px;
+
+        text-align: center;
+
+    }
+
+
+    .login-logo {
+
+        width: 120px;
+
+        height: 120px;
+
+        object-fit: contain;
+
+        margin-bottom: 15px;
+
+    }
+
+
+    .login-brand h1 {
+
+        margin: 0;
+
+        font-size: 42px;
+
+        font-weight: 700;
+
+        letter-spacing: -1px;
+
+    }
+
+
+    .login-brand p {
+
+        margin: 15px auto 0;
+
+        max-width: 350px;
+
+        color: #737373;
+
+        font-size: 17px;
+
+        line-height: 1.5;
+
+    }
+
+
+    /* ==================================================
+       CARTE LOGIN
+    ================================================== */
+
+    .login-card {
+
+        width: 350px;
+
+        background: #ffffff;
+
+        border: 1px solid #dbdbdb;
+
+        padding: 40px;
+
+        border-radius: 3px;
+
+    }
+
+
+    /* ==================================================
+       TITRE
+    ================================================== */
+
+    .login-title {
+
+        text-align: center;
+
+        font-size: 25px;
+
+        font-weight: 700;
+
+        margin-bottom: 28px;
+
+    }
+
+
+    /* ==================================================
+       INPUT
+    ================================================== */
+
+    .login-input {
+
+        display: block;
+
+        width: 100%;
+
+        height: 42px;
+
+        margin-bottom: 8px;
+
+        padding: 10px 12px;
+
+        border:
+            1px solid
+            #dbdbdb;
+
+        border-radius: 3px;
+
+        background: #fafafa;
+
+        font-size: 13px;
+
+        outline: none;
+
+    }
+
+
+    .login-input:focus {
+
+        border-color: #a8a8a8;
+
+        background: #ffffff;
+
+    }
+
+
+    /* ==================================================
+       BOUTON LOGIN
+    ================================================== */
+
+    .login-button {
+
+        width: 100%;
+
+        height: 40px;
+
+        margin-top: 10px;
+
+        border: none;
+
+        border-radius: 8px;
+
+        background: #0095f6;
+
+        color: white;
+
+        font-size: 14px;
+
+        font-weight: 600;
+
+        cursor: pointer;
+
+    }
+
+
+    .login-button:hover {
+
+        background: #1877f2;
+
+    }
+
+
+    /* ==================================================
+       DIVIDER
+    ================================================== */
+
+    .divider {
+
+        display: flex;
+
+        align-items: center;
+
+        gap: 15px;
+
+        margin: 25px 0;
+
+        color: #737373;
+
+        font-size: 12px;
+
+        font-weight: 600;
+
+    }
+
+
+    .divider::before,
+    .divider::after {
+
+        content: "";
+
+        flex: 1;
+
+        height: 1px;
+
+        background: #dbdbdb;
+
+    }
+
+
+    /* ==================================================
+       BOUTON CREER COMPTE
+    ================================================== */
+
+    .register-button {
+
+        width: 100%;
+
+        height: 40px;
+
+        border:
+            1px solid
+            #0095f6;
+
+        border-radius: 8px;
+
+        background: white;
+
+        color: #0095f6;
+
+        font-size: 14px;
+
+        font-weight: 600;
+
+        cursor: pointer;
+
+    }
+
+
+    .register-button:hover {
+
+        background: #f5fbff;
+
+    }
+
+
+    /* ==================================================
+       MESSAGES
+    ================================================== */
+
+    .message-login {
+
+        min-height: 20px;
+
+        margin-top: 12px;
+
+        text-align: center;
+
+        font-size: 13px;
+
+    }
+
+
+    .message-success {
+
+        color: #198754;
+
+    }
+
+
+    .message-error {
+
+        color: #dc3545;
+
+    }
+
+
+    /* ==================================================
+       CREATION COMPTE
+    ================================================== */
+
+    .register-zone {
+
+        display: none;
+
+    }
+
+
+    .register-zone.active {
+
+        display: block;
+
+    }
+
+
+    .login-zone.hide {
+
+        display: none;
+
+    }
+
+
+    /* ==================================================
+       INFO
+    ================================================== */
+
+    .login-info {
+
+        margin-top: 25px;
+
+        text-align: center;
+
+        font-size: 11px;
+
+        color: #737373;
+
+        line-height: 1.5;
+
+    }
+
+
+    /* ==================================================
+       MOBILE
+    ================================================== */
+
+    @media (max-width: 768px) {
+
+        #appLogin {
+
+            padding: 0;
+
+        }
+
+
+        .login-page {
+
+            padding: 15px;
+
+        }
+
+
+        .login-container {
+
+            max-width: 400px;
+
+            display: block;
+
+        }
+
+
+        .login-brand {
+
+            width: 100%;
+
+            margin-bottom: 25px;
+
+        }
+
+
+        .login-logo {
+
+            width: 85px;
+
+            height: 85px;
+
+            margin-bottom: 5px;
+
+        }
+
+
+        .login-brand h1 {
+
+            font-size: 32px;
+
+        }
+
+
+        .login-brand p {
+
+            display: none;
+
+        }
+
+
+        .login-card {
+
+            width: 100%;
+
+            max-width: 350px;
+
+            margin: auto;
+
+            padding: 35px 30px;
+
+        }
+
+    }
+
+
+    /* ==================================================
+       PETIT TELEPHONE
+    ================================================== */
+
+    @media (max-width: 400px) {
+
+        .login-page {
+
+            padding: 10px;
+
+        }
+
+
+        .login-brand {
+
+            margin-bottom: 15px;
+
+        }
+
+
+        .login-card {
+
+            border: none;
+
+            padding: 25px 15px;
+
+        }
+
+    }
+
+</style>
+
+
+</head>
+
+<body>
+
+<!-- ==================================================
+     APPLICATION LOGIN
+================================================== -->
+
+<div id="appLogin"></div>
+
+<!-- ==================================================
+     LOGIN JAVASCRIPT
+================================================== -->
+
+<script type="module">
+
+    import {
+
+        login,
+
+        initialiserLogin
+
+    }
+
+    from "./Vente/Pages/login.js";
+
+
+    // ================================================
+    // APPLICATION
+    // ================================================
+
+    const app =
+        document.querySelector(
+            "#appLogin"
+        );
+
+
+    // ================================================
+    // AFFICHER LOGIN
+    // ================================================
+
+    if (app) {
+
+        app.innerHTML =
+            login();
+
+
+        // ============================================
+        // INITIALISER
+        // ============================================
+
+        initialiserLogin();
+
+    }
+
+</script>
+
+
+</body>
+
+</html>

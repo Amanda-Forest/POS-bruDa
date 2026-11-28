@@ -1,0 +1,311 @@
+
+.menu-grid{
+    justify-content: center;
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 10px;
+    align-items: center;
+}
+
+.menu-box{
+    height: 40px;
+    
+    display: flex;
+    align-items: center;
+    
+   
+}
+@media (max-width: 992px){
+    .menu-grid{
+        grid-template-columns: repeat(4, 1fr);
+    }
+}
+
+@media (max-width: 576px){
+    .menu-grid{
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+/* MOBILE */
+@media (max-width: 768px){
+
+    .container{
+        max-width: 100% !important;
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+    }
+
+}
+/* .js-ajouteArticle{
+    
+    max-height: 400px; 
+    overflow-y: auto;  
+    border: 1px solid #ccc;
+} */
+ /* =========================================
+   PAJ VANN SELMAN
+========================================= */
+
+.js-ajouteArticle.vente-page {
+    max-height: 400px;
+    overflow-y: auto;
+    border: 1px solid #ccc;
+}
+
+.js-ajouteArticle thead th{
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #f4f5f7f0; 
+    color: rgb(36, 35, 35);
+}
+.bar-calcul{
+    background-color: rgb(239, 239, 241);
+    max-height: 60px;
+    margin-top: 20px;
+}
+.rech{
+    margin-left:-13px
+}
+/* Bouton yo kache pa default */
+.action-btn {
+    opacity: 0;
+    transform: scale(0.9);
+    transition: 0.2s ease-in-out;
+    pointer-events: none;
+    
+}
+
+/* Lè ou pase souri sou liy lan */
+.cart-row:hover .action-btn {
+    opacity: 1;
+    transform: scale(1);
+    pointer-events: auto;
+}
+
+/* Opsyon: si ou vle "click active row" (si ou ajoute class active pita) */
+.cart-row.active .action-btn {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+/* =========================================
+   MODAL DEVI - HAUTEUR FIXE
+========================================= */
+
+/* =========================================
+   NOTIFICATIONS UX - SOFT-VANN
+========================================= */
+
+.soft-notifications {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    z-index: 99999;
+
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+
+    width: min(380px, calc(100vw - 40px));
+
+    pointer-events: none;
+}
+
+
+/* =========================================
+   NOTIFICATION
+========================================= */
+
+.soft-notification {
+    position: relative;
+
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+    min-height: 52px;
+    padding: 12px 14px;
+
+    background: #ffffff;
+    border-radius: 8px;
+
+    box-shadow:
+        0 4px 12px rgba(0, 0, 0, 0.12),
+        0 2px 4px rgba(0, 0, 0, 0.08);
+
+    font-size: 14px;
+    font-weight: 500;
+
+    opacity: 0;
+    transform: translateX(30px);
+
+    transition:
+        opacity 0.25s ease,
+        transform 0.25s ease;
+
+    pointer-events: auto;
+}
+
+
+/* Notification visible */
+
+.soft-notification.show {
+    opacity: 1;
+    transform: translateX(0);
+}
+
+
+/* =========================================
+   ICON
+========================================= */
+
+.soft-notification-icon {
+    width: 28px;
+    height: 28px;
+
+    flex: 0 0 28px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 50%;
+
+    font-size: 16px;
+    font-weight: bold;
+}
+
+
+/* =========================================
+   MESSAGE
+========================================= */
+
+.soft-notification-message {
+    flex: 1;
+    line-height: 1.4;
+}
+
+
+/* =========================================
+   CLOSE
+========================================= */
+
+.soft-notification-close {
+    width: 24px;
+    height: 24px;
+
+    padding: 0;
+    border: none;
+    background: transparent;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    font-size: 20px;
+    line-height: 1;
+
+    cursor: pointer;
+
+    opacity: 0.55;
+
+    transition: opacity 0.2s ease;
+}
+
+.soft-notification-close:hover {
+    opacity: 1;
+}
+
+
+/* =========================================
+   SUCCESS
+========================================= */
+
+.soft-notification-success {
+    border-left: 4px solid #198754;
+}
+
+.soft-notification-success .soft-notification-icon {
+    background: #d1e7dd;
+    color: #198754;
+}
+
+.soft-notification-success .soft-notification-icon::before {
+    content: "✓";
+}
+
+
+/* =========================================
+   ERROR
+========================================= */
+
+.soft-notification-error {
+    border-left: 4px solid #dc3545;
+}
+
+.soft-notification-error .soft-notification-icon {
+    background: #f8d7da;
+    color: #dc3545;
+}
+
+.soft-notification-error .soft-notification-icon::before {
+    content: "!";
+}
+
+
+/* =========================================
+   WARNING
+========================================= */
+
+.soft-notification-warning {
+    border-left: 4px solid #ffc107;
+}
+
+.soft-notification-warning .soft-notification-icon {
+    background: #fff3cd;
+    color: #856404;
+}
+
+.soft-notification-warning .soft-notification-icon::before {
+    content: "!";
+}
+
+
+/* =========================================
+   INFO
+========================================= */
+
+.soft-notification-info {
+    border-left: 4px solid #0d6efd;
+}
+
+.soft-notification-info .soft-notification-icon {
+    background: #cfe2ff;
+    color: #0d6efd;
+}
+
+.soft-notification-info .soft-notification-icon::before {
+    content: "i";
+}
+
+
+/* =========================================
+   MOBILE
+========================================= */
+
+@media (max-width: 576px) {
+
+    .soft-notifications {
+        top: 10px;
+        right: 10px;
+        left: 10px;
+
+        width: auto;
+    }
+
+    .soft-notification {
+        font-size: 13px;
+        min-height: 48px;
+    }
+}
