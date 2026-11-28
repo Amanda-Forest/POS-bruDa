@@ -165,6 +165,12 @@ const MIGRATIONS = [
   CREATE INDEX idx_clients_telephone ON clients(telephone);
   CREATE INDEX idx_ventes_client ON ventes(client_id, reste_du_centimes);
   `,
+
+  // v4 : origine d'une vente. 'REPRISE' = crédit repris de l'ancienne version
+  // (sans mouvement de stock : le stock repris était déjà diminué).
+  `
+  ALTER TABLE ventes ADD COLUMN origine TEXT NOT NULL DEFAULT 'CAISSE';
+  `,
 ];
 
 module.exports = { MIGRATIONS };

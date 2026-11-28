@@ -19,7 +19,8 @@ import {
     apiDisponible,
     appeler,
     lireDonneesLocales,
-    effacerMotsDePasseLocaux
+    effacerMotsDePasseLocaux,
+    relierCreditsRepris
 } from "../Donnees/posApi.js";
 
 
@@ -44,6 +45,9 @@ function preparerBaseLocale() {
 
                     // Les mots de passe sont maintenant hachés dans la base.
                     effacerMotsDePasseLocaux();
+
+                    // Anciens crédits repris : les versements suivants iront dans la base.
+                    relierCreditsRepris(rapport.credits?.ids);
 
                     return rapport;
 

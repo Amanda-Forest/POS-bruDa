@@ -57,6 +57,7 @@ Dernière mise à jour : 28/11/2026
 - Branche `caisse-sqlite`, PR #1 (prête pour revue, non fusionnée) : connexion, caisse (comptant + crédit), inventaire et comptes passent par SQLite ; localStorage alimenté après, pour les écrans pas encore migrés. 32 tests OK ; scénario complet vérifié à l'écran dans Electron 44 (cloud). Pas encore testé sur le PC.
 - Crédit (28/11) : acompte à la vente, puis paiements successifs sur le reste depuis l'écran Dèt, enregistrés dans SQLite (paiement trop élevé refusé, USD au taux du jour, anti-doublon). Le reste dû reste en crédit jusqu'à zéro. Les crédits faits avant la PR restent sur l'ancien chemin. 36 tests OK + vérifié dans Electron.
 - Clients (28/11) : table `clients` dans SQLite (migration v3). Créé ou retrouvé dans la même opération que la vente à crédit ; reconnu par téléphone (chiffres seulement), sinon par nom. Reprise unique des clients de l'ancienne version, identifiants gardés. `listerClients` donne la dette par client. 38 tests OK + vérifié dans Electron.
+- Anciens crédits (28/11) : au premier démarrage, les crédits encore ouverts de l'ancienne version sont repris dans la base (origine REPRISE, même identifiant, déjà payé = un paiement REPRISE, aucun mouvement de stock). Les versements suivants passent par la base. Migration v4 (colonne `origine`). 39 tests OK + vérifié dans Electron (simulation du PC : ancienne version puis nouvelle).
 - Corrigé dans la PR : `tauxRabe is not defined` dans `meteStatistik` (cassait le bouton PEYE sur `main`), `showSoftMessage` non définie.
 
 ## Problèmes connus
@@ -70,5 +71,4 @@ Dernière mise à jour : 28/11/2026
 1. Tester la PR #1 sur le PC Windows, puis la fusionner.
 2. Migrer tableau de bord, rapports et transactions pour lire la base ; retirer l'écriture localStorage.
 3. Retours et annulations avec traçabilité.
-- Reste : crédits faits avant la PR uniquement dans l'ancien stockage (pas de reprise vers la base).
 4. Serveur Python + synchronisation.

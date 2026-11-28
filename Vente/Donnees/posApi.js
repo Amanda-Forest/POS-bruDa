@@ -48,6 +48,7 @@ export function lireDonneesLocales() {
         produits: lireJson("softvann_products", []),
         comptes: lireJson("softvann_comptes", []),
         clients: lireJson("softvann_clients", []),
+        transactions: lireJson("softvann_transactions", []),
         tauxTaxePourcent: Number.isFinite(taux) && taux >= 0 ? taux : undefined
     };
 }
@@ -58,6 +59,24 @@ export function effacerMotsDePasseLocaux() {
     if (!Array.isArray(comptes)) return;
     const sansMotDePasse = comptes.map(({ password, ...reste }) => reste);
     localStorage.setItem("softvann_comptes", JSON.stringify(sansMotDePasse));
+}
+
+// Les anciens crédits repris par la base gardent leur identifiant : on les relie
+// pour que les versements suivants passent par la base.
+export function relierCreditsRepris(ids) {
+    if (!Array.isArray(ids) || ids.length === 0) return 0;
+    const transactions = lireJson("softvann_transactions", []);
+    if (!Array.isArray(transactions)) return 0;
+    const aRelier = new Set(ids.map(String));
+    let n = 0;
+    for (const t of transactions) {
+        if (aRelier.has(String(t.id)) && !t.venteId) {
+            t.venteId = t.id;
+            n++;
+        }
+    }
+    if (n) localStorage.setItem("softvann_transactions", JSON.stringify(transactions));
+    return n;
 }
 
 // Construit la demande de vente à partir du panier de la caisse.

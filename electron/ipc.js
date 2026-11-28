@@ -7,7 +7,7 @@ const { randomUUID } = require("node:crypto");
 const { lireConfig, ecrireConfig } = require("./db/database");
 const comptes = require("./db/comptes");
 const ventes = require("./db/venteService");
-const { importerDonneesLocales, importerClientsLocaux } = require("./db/importLocal");
+const { importerDonneesLocales, importerClientsLocaux, importerCreditsLocaux } = require("./db/importLocal");
 const clients = require("./db/clientsService");
 const produits = require("./db/produitsService");
 
@@ -62,8 +62,9 @@ function creerApi(db) {
       }
       const rapport = importerDonneesLocales(db, snapshot || {});
       const rapportClients = importerClientsLocaux(db, (snapshot || {}).clients);
+      const rapportCredits = importerCreditsLocaux(db, (snapshot || {}).transactions);
       comptes.initialiserAdmin(db);
-      return { ...rapport, clients: rapportClients };
+      return { ...rapport, clients: rapportClients, credits: rapportCredits };
     },
 
     connexion(username, motDePasse) {
