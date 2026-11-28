@@ -57,7 +57,9 @@ test("arrêt brutal du processus juste après la vente : rien n'est perdu", () =
       paiements: [{ mode: "CASH", devise: "HTG", montantCentimes: 7333 }] });
     process.kill(process.pid, "SIGKILL");`;
   const res = spawnSync(process.execPath, ["-e", script]);
-  assert.equal(res.signal, "SIGKILL");
+  // Linux/macOS : signal = SIGKILL ; Windows : signal null et status 1.
+  assert.ok(res.signal === "SIGKILL" || res.status !== 0, `le processus aurait dû être tué (status ${res.status})`);
+  assert.equal(res.stderr.toString().includes("Error"), false, res.stderr.toString());
   const db2 = ouvrirBase(chemin);
   assert.ok(S.lireVente(db2, id), "la vente doit avoir survécu");
   assert.equal(stock(db2, produitId), 8000);
