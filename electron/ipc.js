@@ -7,8 +7,9 @@ const { randomUUID } = require("node:crypto");
 const { lireConfig, ecrireConfig } = require("./db/database");
 const comptes = require("./db/comptes");
 const ventes = require("./db/venteService");
-const { importerDonneesLocales, importerClientsLocaux, importerCreditsLocaux } = require("./db/importLocal");
+const { importerDonneesLocales, importerClientsLocaux, importerVentesLocales } = require("./db/importLocal");
 const clients = require("./db/clientsService");
+const rapports = require("./db/rapportsService");
 const produits = require("./db/produitsService");
 
 const CLES_CONFIG_ADMIN = new Set(["taxe_bp", "taux_usd_htg_centimes", "magasin_code", "caisse_code", "nom_entreprise"]);
@@ -62,9 +63,9 @@ function creerApi(db) {
       }
       const rapport = importerDonneesLocales(db, snapshot || {});
       const rapportClients = importerClientsLocaux(db, (snapshot || {}).clients);
-      const rapportCredits = importerCreditsLocaux(db, (snapshot || {}).transactions);
+      const rapportVentes = importerVentesLocales(db, (snapshot || {}).transactions);
       comptes.initialiserAdmin(db);
-      return { ...rapport, clients: rapportClients, credits: rapportCredits };
+      return { ...rapport, clients: rapportClients, ventes: rapportVentes };
     },
 
     connexion(username, motDePasse) {
@@ -155,6 +156,10 @@ function creerApi(db) {
       return ventes.enregistrerPaiementCredit(db, connecte(), demande);
     },
 
+    tableauDeBord(periodes) {
+      return rapports.tableauDeBord(db, connecte(), periodes || {});
+    },
+
     listerClients(options) {
       connecte();
       return clients.listerClients(db, options || {});
@@ -212,5 +217,5 @@ module.exports = { creerApi, METHODES: [
   "lireConfiguration", "modifierConfiguration", "listerProduits", "enregistrerVente", "lireVente", "entreeStock",
   "enregistrerProduitInventaire", "desactiverProduit", "etatSynchro",
   "reinitialiserMotDePasse", "changerRole", "desactiverCompte",
-  "enregistrerPaiementCredit", "soldeClient", "listerClients",
+  "enregistrerPaiementCredit", "soldeClient", "listerClients", "tableauDeBord",
 ] };

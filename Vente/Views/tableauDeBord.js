@@ -25,6 +25,11 @@ import {
 
 import { notify } from "../controllers/Notifications.js";
 
+import {
+    apiDisponible,
+    appeler
+} from "../Donnees/posApi.js";
+
 
 // ===========================================================
 // CONSTANTES
@@ -1942,6 +1947,105 @@ const ventes =
     // =======================================================
 
     chargerStatutBackup();
+
+    // =======================================================
+    // CHIFFRES DE LA BASE (source de vérité)
+    // Remplacent les chiffres calculés depuis l'ancien stockage.
+    // =======================================================
+
+    appliquerChiffresBase();
+
+}
+
+
+// ===========================================================
+// CHIFFRES DE LA BASE LOCALE
+// ===========================================================
+
+function periodesLocales() {
+
+    const maintenant = new Date();
+    const a = maintenant.getFullYear();
+    const m = maintenant.getMonth();
+    const j = maintenant.getDate();
+
+    return {
+        jourDebut: new Date(a, m, j).toISOString(),
+        jourFin: new Date(a, m, j + 1).toISOString(),
+        moisDebut: new Date(a, m, 1).toISOString(),
+        moisFin: new Date(a, m + 1, 1).toISOString()
+    };
+
+}
+
+const enHtg =
+    centimes => formatMontant(Number(centimes || 0) / 100);
+
+const enUnites =
+    milli => Number(milli || 0) / 1000;
+
+async function appliquerChiffresBase() {
+
+    if (!apiDisponible()) {
+        return false;
+    }
+
+    let t;
+
+    try {
+
+        t = await appeler("tableauDeBord", periodesLocales());
+
+    } catch (erreur) {
+
+        // Accès refusé (caissier) ou base indisponible : on garde l'affichage existant.
+        console.warn("⚠️ Tableau de bord (base) :", erreur.message);
+        return false;
+
+    }
+
+    setDashboardValue("#dashChiffreAffaires", enHtg(t.chiffreAffairesCentimes));
+    setDashboardValue("#dashBenefice", enHtg(t.beneficeCentimes));
+    setDashboardValue("#dashVentesAujourdHui", enHtg(t.jour.ventesCentimes));
+    setDashboardValue("#dashTransactionsJour", `${t.jour.nombreVentes} transaction(s)`);
+
+    setDashboardValue("#dashProduitsStock", t.stock.produits);
+    setDashboardValue("#dashStockNormal", `${t.stock.normal} en stock normal`);
+    setDashboardValue("#dashStockNormalNombre", `${t.stock.normal} produits`);
+    setDashboardValue("#dashStockFaible", `${t.stock.faible} produits`);
+    setDashboardValue("#dashRuptureStock", `${t.stock.rupture} produits`);
+
+    setDashboardValue("#dashTotalCredit", enHtg(t.credit.totalCentimes));
+    setDashboardValue("#dashCreditRecupere", enHtg(t.credit.recupereCentimes));
+    setDashboardValue("#dashResteCredit", enHtg(t.credit.resteCentimes));
+    setDashboardValue("#dashClientsImpaye", `${t.credit.clientsAvecSolde} client(s) avec solde impayé`);
+
+    setDashboardValue("#dashPanierMoyen", enHtg(t.jour.panierMoyenCentimes));
+    setDashboardValue("#dashTransactionsResume", t.jour.nombreVentes);
+    setDashboardValue("#dashNouveauxClients", t.jour.nouveauxClients);
+    setDashboardValue("#dashProduitsVendus", enUnites(t.jour.quantiteVendueMilli));
+
+    const tbody = document.querySelector("#listeProduitsVendus");
+
+    if (tbody) {
+
+        tbody.innerHTML =
+            t.meilleursProduits.length === 0
+                ? `<tr><td colspan="4" class="text-center text-muted py-4">Aucune vente ce mois</td></tr>`
+                : t.meilleursProduits.map((p, i) => `
+                    <tr>
+                        <td><strong>${i + 1}</strong></td>
+                        <td>${escapeHtml(p.nom)}</td>
+                        <td>${enUnites(p.quantiteMilli)} unités</td>
+                        <td class="text-success fw-bold">${enHtg(p.montantCentimes)}</td>
+                    </tr>`).join("");
+
+    }
+
+    const dashboard = document.querySelector(".dashboard-softvann");
+    if (dashboard) dashboard.dataset.source = "base";
+
+    return true;
 
 }
 

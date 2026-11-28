@@ -46,8 +46,8 @@ function preparerBaseLocale() {
                     // Les mots de passe sont maintenant hachés dans la base.
                     effacerMotsDePasseLocaux();
 
-                    // Anciens crédits repris : les versements suivants iront dans la base.
-                    relierCreditsRepris(rapport.credits?.ids);
+                    // Anciennes ventes reprises : les versements sur crédit iront dans la base.
+                    relierCreditsRepris(rapport.ventes?.ids);
 
                     return rapport;
 

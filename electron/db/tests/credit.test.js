@@ -110,23 +110,27 @@ test("clients : reprise unique des clients de l'ancienne version, identifiants g
   assert.deepEqual(importerClientsLocaux(db, [{ id: "X", nom: "Y" }]), { dejaFait: true });
 });
 
-test("reprise des anciens crédits : reste dû repris sans toucher au stock, versements possibles ensuite", () => {
+test("reprise de l'historique : ventes et crédits repris sans toucher au stock, versements possibles ensuite", () => {
   const { db, produitId } = basePrete();
-  const { importerCreditsLocaux } = require("../importLocal");
+  const { importerVentesLocales } = require("../importLocal");
   db.prepare("INSERT INTO config (cle, valeur) VALUES ('import_local_fait', '2026-11-28T12:00:00.000Z')").run();
   const stockAvant = db.prepare("SELECT quantite_milli q FROM stock WHERE produit_id = ?").get(produitId).q;
   const ancien = (id, extra) => ({ id, numero: `SOF-${id}`, date: "2026-11-20T10:00:00.000Z", paiement: "KREDI", statut: "KREDI",
     client: { id: "CLI-9", nom: "Rose", telephone: "3711 2222" }, clientId: "CLI-9", total: 250, montantPaye: 100, resteAPayer: 150,
     items: [{ productId: produitId, quantite: 2, prixVente: 125, sousTotal: 250, prixAchat: 20, coutTotal: 40 }], ...extra });
-  const r = importerCreditsLocaux(db, [
+  const r = importerVentesLocales(db, [
     ancien("t-1"),
     ancien("t-2", { date: "2026-11-28T13:00:00.000Z" }),        // après la mise en service : déjà dans la base
     ancien("t-3", { statut: "PAYE", resteAPayer: 0, montantPaye: 250 }), // soldé : rien à reprendre
     ancien("t-4", { paiement: "ESPECES", statut: "PAYEE" }),
     ancien("t-5", { venteId: "deja" }),
   ]);
+  assert.equal(r.ventes, 3);   // t-1 (crédit), t-3 (crédit soldé), t-4 (comptant)
   assert.equal(r.credits, 1);
   assert.equal(r.resteDuCentimes, 15000);
+  assert.equal(S.lireVente(db, "t-3").statut_paiement, "PAYEE");
+  assert.equal(S.lireVente(db, "t-4").reste_du_centimes, 0);
+  assert.equal(S.lireVente(db, "t-2"), null);
   const v = S.lireVente(db, "t-1");
   assert.equal(v.origine, "REPRISE");
   assert.equal(v.client_id, "CLI-9");
@@ -138,5 +142,5 @@ test("reprise des anciens crédits : reste dû repris sans toucher au stock, ver
 
   const p = S.enregistrerPaiementCredit(db, CAISSIER, { id: nouvelId(), venteId: "t-1", devise: "HTG", montantCentimes: 15000 });
   assert.equal(p.vente.statut_paiement, "PAYEE");
-  assert.deepEqual(importerCreditsLocaux(db, [ancien("t-9")]), { dejaFait: true });
+  assert.deepEqual(importerVentesLocales(db, [ancien("t-9")]), { dejaFait: true });
 });

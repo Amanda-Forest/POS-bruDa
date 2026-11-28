@@ -123,40 +123,45 @@ function importerClientsLocaux(db, listeClients) {
   });
 }
 
-// Reprise unique des crédits encore ouverts de l'ancienne version.
-// - Seules les ventes à crédit avec un reste à payer, faites AVANT la mise en service de la base
-//   (les suivantes sont déjà passées par la base).
+// Reprise unique de l'historique des ventes de l'ancienne version (comptant et crédit),
+// pour que le tableau de bord et les crédits ouverts continuent d'apparaître.
+// - Seules les ventes faites AVANT la mise en service de la base (les suivantes y sont déjà).
+// - Ventes annulées (VOID) laissées de côté.
 // - La vente garde l'identifiant de l'ancienne transaction : l'écran Dèt peut ensuite
 //   enregistrer les versements dans la base.
 // - Aucun mouvement de stock : le stock repris tenait déjà compte de ces ventes.
 // - Ce qui a déjà été payé est inscrit comme un seul paiement « REPRISE ».
-function importerCreditsLocaux(db, transactions) {
+function importerVentesLocales(db, transactions) {
   const config = lireConfig(db);
-  if (config.import_credits_fait) return { dejaFait: true };
+  if (config.import_ventes_fait) return { dejaFait: true };
   const { trouverOuCreerClient } = require("./clientsService");
   const miseEnService = config.import_local_fait || new Date().toISOString();
   const liste = Array.isArray(transactions) ? transactions : [];
-  const rapport = { credits: 0, resteDuCentimes: 0, ignores: [], ids: [] };
+  const rapport = { ventes: 0, credits: 0, resteDuCentimes: 0, ignores: [], ids: [] };
 
   return transaction(db, () => {
     const t = new Date().toISOString();
     for (const tr of liste) {
       const id = texte(tr?.id);
-      const estCredit = tr?.paiement === "KREDI" || tr?.statut === "KREDI";
-      const annulee = ["VOID", "ANNULE", "ANNULEE"].includes(String(tr?.statut || "").toUpperCase());
+      const statut = String(tr?.statut || "").trim().toUpperCase();
+      const type = String(tr?.type || "VENTE").trim().toUpperCase();
+      const annulee = statut === "VOID" || statut.includes("ANNUL") || statut.includes("CANCEL");
+      const estCredit = tr?.paiement === "KREDI" || statut === "KREDI";
       const total = versCentimes(tr?.total);
-      const reste = versCentimes(tr?.resteAPayer ?? tr?.resteKredi);
-      if (!id || !estCredit || annulee || reste <= 0) continue;
+      const reste = estCredit ? versCentimes(tr?.resteAPayer ?? tr?.resteKredi) : 0;
+      if (!id || type !== "VENTE" || annulee || total <= 0) continue;
       if (tr.venteId || db.prepare("SELECT 1 FROM ventes WHERE id = ?").get(id)) continue;
       const date = texte(tr.date, tr.createdAt) || t;
       if (date >= miseEnService) { rapport.ignores.push({ id, raison: "après la mise en service" }); continue; }
       if (reste > total) { rapport.ignores.push({ id, raison: "reste supérieur au total" }); continue; }
       const nom = texte(tr.client?.nom, tr.clientNom);
-      if (!nom) { rapport.ignores.push({ id, raison: "client sans nom" }); continue; }
-      const client = trouverOuCreerClient(db, { id: texte(tr.clientId, tr.client?.id) || undefined, nom,
-        telephone: texte(tr.client?.telephone) });
+      if (reste > 0 && !nom) { rapport.ignores.push({ id, raison: "crédit sans nom de client" }); continue; }
+      const client = nom
+        ? trouverOuCreerClient(db, { id: texte(tr.clientId, tr.client?.id) || undefined, nom, telephone: texte(tr.client?.telephone) })
+        : null;
 
       const paye = total - reste;
+      const monnaie = estCredit ? 0 : Math.max(versCentimes(tr.montantRecu) - total, 0);
       const items = Array.isArray(tr.items) ? tr.items : [];
       const coutTotal = items.reduce((s, it) => s + versCentimes(it?.coutTotal), 0);
       let numero = texte(tr.numero) || `REPRISE-${id.slice(0, 8)}`;
@@ -165,10 +170,11 @@ function importerCreditsLocaux(db, transactions) {
         `INSERT INTO ventes (id, numero, entreprise_id, magasin_id, caisse_id, vendeur_id, client_id, devise,
            sous_total_centimes, remise_centimes, taxe_taux_bp, taxe_centimes, total_centimes, cout_total_centimes,
            paye_centimes, monnaie_rendue_centimes, reste_du_centimes, statut, statut_paiement, cree_le, origine)
-         VALUES (?,?,?,?,?,?,?,'HTG',?,?,?,?,?,?,?,0,?,'VALIDEE',?,?,'REPRISE')`
-      ).run(id, numero, config.entreprise_id, config.magasin_id, config.caisse_id, "REPRISE", client.id,
+         VALUES (?,?,?,?,?,?,?,'HTG',?,?,?,?,?,?,?,?,?,'VALIDEE',?,?,'REPRISE')`
+      ).run(id, numero, config.entreprise_id, config.magasin_id, config.caisse_id, "REPRISE", client ? client.id : null,
         versCentimes(tr.sousTotal) || total, versCentimes(tr.rabe), Math.round(Number(tr.tauxTaks || 0) * 100) || 0,
-        versCentimes(tr.taks), total, coutTotal, paye, reste, paye > 0 ? "PARTIELLE" : "CREDIT", date);
+        versCentimes(tr.taks), total, coutTotal, paye, monnaie, reste,
+        reste === 0 ? "PAYEE" : paye > 0 ? "PARTIELLE" : "CREDIT", date);
 
       // Lignes (pour l'historique), seulement pour les produits connus de la base.
       let position = 0;
@@ -191,16 +197,16 @@ function importerCreditsLocaux(db, transactions) {
         ).run(randomUUID(), id, paye, paye, date);
       }
       db.prepare("INSERT INTO sync_outbox (id, type, entite_id, payload, cree_le) VALUES (?,?,?,?,?)")
-        .run(randomUUID(), "VENTE_REPRISE", id, JSON.stringify({ id, numero, clientId: client.id, total, paye, reste }), t);
-      rapport.credits++;
-      rapport.resteDuCentimes += reste;
+        .run(randomUUID(), "VENTE_REPRISE", id, JSON.stringify({ id, numero, clientId: client ? client.id : null, total, paye, reste }), t);
+      rapport.ventes++;
+      if (reste > 0) { rapport.credits++; rapport.resteDuCentimes += reste; }
       rapport.ids.push(id);
     }
-    db.prepare("INSERT INTO config (cle, valeur) VALUES ('import_credits_fait', ?)").run(t);
-    journaliser(db, "IMPORT_CREDITS", null, { credits: rapport.credits, resteDuCentimes: rapport.resteDuCentimes,
+    db.prepare("INSERT INTO config (cle, valeur) VALUES ('import_ventes_fait', ?)").run(t);
+    journaliser(db, "IMPORT_VENTES", null, { ventes: rapport.ventes, credits: rapport.credits, resteDuCentimes: rapport.resteDuCentimes,
       ignores: rapport.ignores.length });
     return rapport;
   });
 }
 
-module.exports = { importerDonneesLocales, importerClientsLocaux, importerCreditsLocaux, versCentimes, versMilli };
+module.exports = { importerDonneesLocales, importerClientsLocaux, importerVentesLocales, versCentimes, versMilli };

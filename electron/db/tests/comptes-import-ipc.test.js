@@ -50,7 +50,7 @@ test("reprise des anciennes données : produits, stock, comptes hachés, une seu
   const hashes = db.prepare("SELECT mot_de_passe_hash h FROM comptes").all().map((x) => x.h);
   assert.ok(hashes.every((h) => h.startsWith("scrypt$") && !h.includes("admin123") && !h.includes("1234")));
   // Rejouée : rien de nouveau.
-  assert.deepEqual(api.preparer(ANCIEN_LOCALSTORAGE).data, { dejaFait: true, clients: { dejaFait: true }, credits: { dejaFait: true } });
+  assert.deepEqual(api.preparer(ANCIEN_LOCALSTORAGE).data, { dejaFait: true, clients: { dejaFait: true }, ventes: { dejaFait: true } });
   assert.equal(db.prepare("SELECT COUNT(*) n FROM produits").get().n, 3);
 });
 
