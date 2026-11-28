@@ -7,7 +7,8 @@ const { randomUUID } = require("node:crypto");
 const { lireConfig, ecrireConfig } = require("./db/database");
 const comptes = require("./db/comptes");
 const ventes = require("./db/venteService");
-const { importerDonneesLocales } = require("./db/importLocal");
+const { importerDonneesLocales, importerClientsLocaux } = require("./db/importLocal");
+const clients = require("./db/clientsService");
 const produits = require("./db/produitsService");
 
 const CLES_CONFIG_ADMIN = new Set(["taxe_bp", "taux_usd_htg_centimes", "magasin_code", "caisse_code", "nom_entreprise"]);
@@ -60,8 +61,9 @@ function creerApi(db) {
         if (Number.isSafeInteger(bp) && bp >= 0) ecrireConfig(db, { taxe_bp: bp });
       }
       const rapport = importerDonneesLocales(db, snapshot || {});
+      const rapportClients = importerClientsLocaux(db, (snapshot || {}).clients);
       comptes.initialiserAdmin(db);
-      return rapport;
+      return { ...rapport, clients: rapportClients };
     },
 
     connexion(username, motDePasse) {
@@ -152,6 +154,11 @@ function creerApi(db) {
       return ventes.enregistrerPaiementCredit(db, connecte(), demande);
     },
 
+    listerClients(options) {
+      connecte();
+      return clients.listerClients(db, options || {});
+    },
+
     soldeClient(clientId) {
       connecte();
       return ventes.soldeClient(db, clientId);
@@ -204,5 +211,5 @@ module.exports = { creerApi, METHODES: [
   "lireConfiguration", "modifierConfiguration", "listerProduits", "enregistrerVente", "lireVente", "entreeStock",
   "enregistrerProduitInventaire", "desactiverProduit", "etatSynchro",
   "reinitialiserMotDePasse", "changerRole", "desactiverCompte",
-  "enregistrerPaiementCredit", "soldeClient",
+  "enregistrerPaiementCredit", "soldeClient", "listerClients",
 ] };

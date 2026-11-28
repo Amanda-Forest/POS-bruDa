@@ -56,12 +56,12 @@ Dernière mise à jour : 28/11/2026
 - `main` : code d'origine + module `electron/db` (vente atomique SQLite). Le dossier du PC est un clone Git de `main` (pull OK, push depuis le PC pas encore authentifié). `Vente/css/icons/` exclu (SVG non utilisés).
 - Branche `caisse-sqlite`, PR #1 (prête pour revue, non fusionnée) : connexion, caisse (comptant + crédit), inventaire et comptes passent par SQLite ; localStorage alimenté après, pour les écrans pas encore migrés. 32 tests OK ; scénario complet vérifié à l'écran dans Electron 44 (cloud). Pas encore testé sur le PC.
 - Crédit (28/11) : acompte à la vente, puis paiements successifs sur le reste depuis l'écran Dèt, enregistrés dans SQLite (paiement trop élevé refusé, USD au taux du jour, anti-doublon). Le reste dû reste en crédit jusqu'à zéro. Les crédits faits avant la PR restent sur l'ancien chemin. 36 tests OK + vérifié dans Electron.
+- Clients (28/11) : table `clients` dans SQLite (migration v3). Créé ou retrouvé dans la même opération que la vente à crédit ; reconnu par téléphone (chiffres seulement), sinon par nom. Reprise unique des clients de l'ancienne version, identifiants gardés. `listerClients` donne la dette par client. 38 tests OK + vérifié dans Electron.
 - Corrigé dans la PR : `tauxRabe is not defined` dans `meteStatistik` (cassait le bouton PEYE sur `main`), `showSoftMessage` non définie.
 
 ## Problèmes connus
 - Transition : produits, stock et ventes existent en double (SQLite = vérité, localStorage = copie pour tableau de bord/rapports/transactions). Si les deux divergent, la vente est refusée (contrôle du total).
 - Le bouton « APLIKE TAKS 10% » applique 10 % en dur ; si l'admin configure un autre taux, la base refusera la vente (écart de total) : à aligner.
-- Les clients crédit sont identifiés par l'id localStorage (pas encore de table clients dans SQLite).
 
 ## Engagement envers l'utilisateur
 - À la fin de l'implémentation complète : lui donner un guide pas à pas pour tester lui-même sur son PC Windows (installer, lancer, scénarios à essayer, quoi vérifier).
@@ -69,5 +69,6 @@ Dernière mise à jour : 28/11/2026
 ## Prochaine étape
 1. Tester la PR #1 sur le PC Windows, puis la fusionner.
 2. Migrer tableau de bord, rapports et transactions pour lire la base ; retirer l'écriture localStorage.
-3. Retours et annulations avec traçabilité ; table clients.
+3. Retours et annulations avec traçabilité.
+- Reste : crédits faits avant la PR uniquement dans l'ancien stockage (pas de reprise vers la base).
 4. Serveur Python + synchronisation.

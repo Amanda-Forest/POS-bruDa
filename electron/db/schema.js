@@ -152,6 +152,19 @@ const MIGRATIONS = [
   );
   CREATE INDEX idx_audit_date ON journal_audit(cree_le);
   `,
+
+  // v3 : clients (crédit). Téléphone gardé en chiffres seulement ; '' si inconnu.
+  `
+  CREATE TABLE clients (
+    id         TEXT PRIMARY KEY,
+    nom        TEXT NOT NULL,
+    telephone  TEXT NOT NULL DEFAULT '',
+    cree_le    TEXT NOT NULL,
+    modifie_le TEXT NOT NULL
+  );
+  CREATE INDEX idx_clients_telephone ON clients(telephone);
+  CREATE INDEX idx_ventes_client ON ventes(client_id, reste_du_centimes);
+  `,
 ];
 
 module.exports = { MIGRATIONS };

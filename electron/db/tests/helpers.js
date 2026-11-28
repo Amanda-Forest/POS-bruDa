@@ -25,6 +25,10 @@ function basePrete(chemin = fichierTemp(), { taxeBp = 1000 } = {}) {
     reference: "SAV-01", nom: "Savon", prixVenteCentimes: 3333, coutAchatCentimes: 2000, seuilAlerteMilli: 2000,
   });
   S.entreeStock(db, ADMIN, { produitId, quantiteMilli: 10000, coutUnitaireCentimes: 2000 });
+  // Clients utilisés par les tests de crédit.
+  const { trouverOuCreerClient } = require("../clientsService");
+  trouverOuCreerClient(db, { id: "cli-1", nom: "Jean Pierre", telephone: "509 3700 0000" });
+  trouverOuCreerClient(db, { id: "c", nom: "Client C" });
   return { db, chemin, produitId };
 }
 

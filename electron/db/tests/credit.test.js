@@ -69,3 +69,43 @@ test("crédit : sans connexion valide ou vente inconnue, refus", () => {
   assert.throws(() => S.enregistrerPaiementCredit(db, CAISSIER,
     { id: nouvelId(), venteId: "inconnue", montantCentimes: 100 }), { code: "VENTE_INCONNUE" });
 });
+
+test("clients : créés avec la vente à crédit, retrouvés par téléphone, dette listée", () => {
+  const { db, produitId } = basePrete();
+  const vendre = (client, acompte) => S.enregistrerVente(db, CAISSIER, {
+    id: nouvelId(), client, lignes: [{ produitId, quantiteMilli: 3000 }],
+    paiements: acompte ? [{ mode: "CASH", devise: "HTG", montantCentimes: acompte }] : [],
+  }).vente;
+  const v1 = vendre({ id: "loc-42", nom: "  Marie   Claire ", telephone: "+509 3456-7890" }, 4000);
+  const v2 = vendre({ nom: "Marie Claire", telephone: "50934567890" }, 0); // même téléphone : même cliente
+  assert.equal(v1.client_id, "loc-42");
+  assert.equal(v2.client_id, "loc-42");
+  const c = db.prepare("SELECT * FROM clients WHERE id = 'loc-42'").get();
+  assert.equal(c.nom, "Marie Claire");
+  assert.equal(c.telephone, "50934567890");
+  assert.equal(compter(db, "SELECT COUNT(*) AS n FROM sync_outbox WHERE type = 'CLIENT'"), 1);
+
+  const { listerClients } = require("../clientsService");
+  const dettes = listerClients(db, { avecDetteSeulement: true });
+  assert.deepEqual(dettes.map((x) => [x.id, x.reste_du_centimes, x.ventes_avec_reste]), [["loc-42", 6999 + 10999, 2]]);
+  assert.equal(listerClients(db, { recherche: "3456" }).length, 1);
+
+  // Un identifiant de client inconnu est refusé ; un crédit sans nom aussi.
+  assert.throws(() => S.enregistrerVente(db, CAISSIER, { id: nouvelId(), clientId: "personne",
+    lignes: [{ produitId, quantiteMilli: 1000 }], paiements: [] }), { code: "CLIENT_INCONNU" });
+  assert.throws(() => vendre({ nom: "  ", telephone: "" }, 0), { code: "CLIENT_NOM_REQUIS" });
+});
+
+test("clients : reprise unique des clients de l'ancienne version, identifiants gardés", () => {
+  const { db } = basePrete();
+  const { importerClientsLocaux } = require("../importLocal");
+  const r = importerClientsLocaux(db, [
+    { id: "CLI-1", nom: "Paul", telephone: "3700 1111" },
+    { id: "CLI-2", nom: "Paul bis", telephone: "37001111" }, // même téléphone : regroupé
+    { id: "CLI-3", nom: "" },
+  ]);
+  assert.equal(r.clients, 2);
+  assert.equal(compter(db, "SELECT COUNT(*) AS n FROM clients WHERE id = 'CLI-1'"), 1);
+  assert.equal(compter(db, "SELECT COUNT(*) AS n FROM clients WHERE id = 'CLI-2'"), 0);
+  assert.deepEqual(importerClientsLocaux(db, [{ id: "X", nom: "Y" }]), { dejaFait: true });
+});

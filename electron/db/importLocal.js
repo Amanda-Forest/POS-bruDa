@@ -103,4 +103,24 @@ function importerDonneesLocales(db, snapshot = {}) {
   });
 }
 
-module.exports = { importerDonneesLocales, versCentimes, versMilli };
+// Reprise des clients de l'ancienne version (une seule fois). Les identifiants sont gardés
+// pour que les écrans pas encore migrés continuent de désigner le même client.
+function importerClientsLocaux(db, listeClients) {
+  if (lireConfig(db).import_clients_fait) return { dejaFait: true };
+  const { trouverOuCreerClient } = require("./clientsService");
+  const liste = Array.isArray(listeClients) ? listeClients : [];
+  return transaction(db, () => {
+    let importes = 0;
+    for (const c of liste) {
+      const nom = texte(c?.nom, c?.name);
+      if (!nom) continue;
+      trouverOuCreerClient(db, { id: texte(c?.id) || undefined, nom, telephone: texte(c?.telephone, c?.phone) });
+      importes++;
+    }
+    db.prepare("INSERT INTO config (cle, valeur) VALUES ('import_clients_fait', ?)").run(new Date().toISOString());
+    journaliser(db, "IMPORT_CLIENTS", null, { importes });
+    return { clients: importes };
+  });
+}
+
+module.exports = { importerDonneesLocales, importerClientsLocaux, versCentimes, versMilli };

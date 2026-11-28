@@ -6,6 +6,7 @@
 const { randomUUID } = require("node:crypto");
 const { transaction, lireConfig } = require("./database");
 const M = require("./montants");
+const clients = require("./clientsService");
 const { ErreurMetier, entier } = M;
 
 const ROLES_VENTE = new Set(["administrateur", "gestionnaire", "caissier"]);
@@ -201,7 +202,17 @@ function enregistrerVente(db, utilisateur, demande) {
     const paye = recu - monnaieRendue;
     const resteDu = total - paye;
     const statutPaiement = resteDu === 0 ? "PAYEE" : paye > 0 ? "PARTIELLE" : "CREDIT";
-    if (resteDu > 0 && !demande.clientId) {
+    // Client : créé ou retrouvé dans la même transaction que la vente.
+    let clientId = null;
+    if (demande.client) {
+      clientId = clients.trouverOuCreerClient(db, demande.client, ajouterOutbox).id;
+    } else if (demande.clientId) {
+      if (!clients.lireClient(db, demande.clientId)) {
+        throw new ErreurMetier("CLIENT_INCONNU", "Client introuvable.");
+      }
+      clientId = demande.clientId;
+    }
+    if (resteDu > 0 && !clientId) {
       throw new ErreurMetier("CLIENT_REQUIS", "Un client est obligatoire pour une vente à crédit ou partiellement payée.");
     }
 
@@ -213,7 +224,7 @@ function enregistrerVente(db, utilisateur, demande) {
          paye_centimes, monnaie_rendue_centimes, reste_du_centimes, statut, statut_paiement, cree_le)
        VALUES (?,?,?,?,?,?,?,'HTG',?,?,?,?,?,?,?,?,?,'VALIDEE',?,?)`
     ).run(demande.id, numero, config.entreprise_id, config.magasin_id, config.caisse_id, utilisateur.id,
-          demande.clientId ?? null, sousTotal, remiseVente, tauxTaxe, montantTaxe, total, coutTotal,
+          clientId, sousTotal, remiseVente, tauxTaxe, montantTaxe, total, coutTotal,
           paye, monnaieRendue, resteDu, statutPaiement, creeLe);
 
     const insLigne = db.prepare(

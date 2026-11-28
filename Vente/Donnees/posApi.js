@@ -47,6 +47,7 @@ export function lireDonneesLocales() {
     return {
         produits: lireJson("softvann_products", []),
         comptes: lireJson("softvann_comptes", []),
+        clients: lireJson("softvann_clients", []),
         tauxTaxePourcent: Number.isFinite(taux) && taux >= 0 ? taux : undefined
     };
 }
@@ -60,10 +61,11 @@ export function effacerMotsDePasseLocaux() {
 }
 
 // Construit la demande de vente à partir du panier de la caisse.
-export function demandeVenteDepuisPanier(panier, { rabe = 0, taxeAppliquee = true, totalAffiche, paiements = [], clientId } = {}) {
+export function demandeVenteDepuisPanier(panier, { rabe = 0, taxeAppliquee = true, totalAffiche, paiements = [], clientId, client } = {}) {
     return {
         id: crypto.randomUUID(),
-        clientId: clientId || undefined,
+        clientId: client ? undefined : (clientId || undefined),
+        client: client || undefined,
         remiseCentimes: versCentimes(rabe),
         taxeAppliquee,
         totalAttenduCentimes: totalAffiche === undefined ? undefined : versCentimes(totalAffiche),

@@ -1236,16 +1236,19 @@ export function addClient(
         const clientExistant =
             clients.find(
 
+                // Comparaison sur les chiffres seulement, comme la base :
+                // "+509 3800-0000" = "50938000000".
                 client =>
 
                     String(
                         client.telephone || ""
                     )
-                    .trim()
+                    .replace(/\D/g, "")
 
                     ===
 
-                    telephone
+                    String(telephone)
+                    .replace(/\D/g, "")
 
             );
 

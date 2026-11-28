@@ -5338,10 +5338,13 @@ async function traiterKredi() {
                 panier,
                 {
                     rabe,
-                    clientId:
-                        clientKredi?.id
-                        ||
-                        `${nom}|${telephone}`,
+                    // Client créé ou retrouvé dans la base, dans la même opération que la vente.
+                    client: {
+                        id:
+                            clientKredi?.id,
+                        nom,
+                        telephone
+                    },
                     taxeAppliquee:
                         Number(stats?.tauxTaks || 0) > 0,
                     totalAffiche:
