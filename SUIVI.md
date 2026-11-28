@@ -56,11 +56,11 @@ Dernière mise à jour : 28/11/2026
 - Tests exécutés dans le cloud (Node 22.23, Linux) : 15/15 réussis. Pas encore exécutés sur Windows ni dans Electron.
 - Interprétation retenue : « Python pour ce projet » = serveur en Python ; la caisse reste en Electron/JS.
 
+- Dépôt GitHub privé `Amanda-Forest/POS-bruDa` : premier commit poussé sur `main` le 28/11/2026. Le dossier `Vente/css/icons/` (SVG Bootstrap non utilisés) est exclu.
+
 ## Problèmes connus
 - Mots de passe locaux encore en clair (`ComptesStorage.js`) : à hacher lors du branchement des comptes sur SQLite.
-- Dépôt `Amanda-Forest/POS-bruDa` ajouté au projet (vide). Push impossible tant que l app GitHub Claude n est pas installée sur ce dépôt ; accord de l utilisateur requis avant le premier push.
 
 ## Prochaine étape
-1. Ajouter le dépôt GitHub privé et y pousser le projet.
-2. Exposer le module à l'interface (IPC sécurisé via preload) et faire utiliser `enregistrerVente` par la caisse (Vann.js), avec import des produits et du stock depuis `localStorage` (migration).
-3. Retours et annulations avec traçabilité.
+1. Exposer le module à l'interface (IPC sécurisé via preload) et faire utiliser `enregistrerVente` par la caisse (Vann.js), avec import des produits et du stock depuis `localStorage` (migration).
+2. Retours et annulations avec traçabilité.
