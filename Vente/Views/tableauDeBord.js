@@ -30,6 +30,10 @@ import {
     appeler
 } from "../Donnees/posApi.js";
 
+import {
+    chargerTransactionsBase
+} from "../Donnees/ventesBase.js";
+
 
 // ===========================================================
 // CONSTANTES
@@ -2100,6 +2104,14 @@ async function appliquerChiffresBase() {
                         <td class="text-success fw-bold">${enHtg(p.montantCentimes)}</td>
                     </tr>`).join("");
 
+    }
+
+    // Activités récentes : ventes de la base (annulées exclues).
+    try {
+        const ventes = (await chargerTransactionsBase()).filter(t => t.statut !== "VOID");
+        chargerActivites(ventes);
+    } catch (erreur) {
+        console.warn("⚠️ Activités (base) :", erreur.message);
     }
 
     const dashboard = document.querySelector(".dashboard-softvann");

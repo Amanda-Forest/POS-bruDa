@@ -28,6 +28,11 @@ import {
     ouvrirModalRetour
 } from "./RetourVente.js";
 
+import {
+    chargerTransactionsBase,
+    transactionsCourantes
+} from "../Donnees/ventesBase.js";
+
 
 // ========================================
 // FORMAT MONTANT
@@ -1157,64 +1162,18 @@ export function initialiserTransactions() {
 
 
 // ========================================
-// LISTE DEPUIS LA BASE
-// Montants, statuts et clients viennent de la base. L'ancienne
-// transaction correspondante garde son identifiant pour les actions
-// (VOIR, VOID, RETOUR). Les anciennes ventes annulées, qui ne sont pas
-// dans la base, restent affichées pour l'historique.
+// LISTE DEPUIS LA BASE (voir Donnees/ventesBase.js)
 // ========================================
 
 let listeDepuisBase = null;
 let signatureBase = "";
 let rafraichissementEnCours = false;
 
-function venteVersLigne(v, ancienne) {
-    const statut =
-        v.statut === "ANNULEE"
-            ? "VOID"
-            : v.reste_du_centimes > 0
-                ? "KREDI"
-                : (ancienne?.statut && ancienne.statut !== "VOID" && ancienne.statut !== "KREDI" ? ancienne.statut : "PAYEE");
-    return {
-        ...(ancienne || {}),
-        id: ancienne?.id ?? v.id,
-        venteId: v.id,
-        numero: ancienne?.numero || v.numero,
-        numeroBase: v.numero,
-        date: v.cree_le,
-        statut,
-        total: v.total_centimes / 100,
-        montantPaye: v.paye_centimes / 100,
-        resteAPayer: v.reste_du_centimes / 100,
-        retoursMontant: v.retours_centimes / 100,
-        client: v.client_nom ? { ...(ancienne?.client || {}), nom: v.client_nom, telephone: v.client_telephone } : ancienne?.client,
-        voidDate: v.annulee_le || ancienne?.voidDate,
-        voidRaison: v.motif_annulation || ancienne?.voidRaison
-    };
-}
-
 async function rafraichirDepuisBase(recherche) {
     if (rafraichissementEnCours) return;
     rafraichissementEnCours = true;
     try {
-        const ventes = await appeler("listerVentes", { limite: 2000 });
-        const anciennes = getTransactions();
-        const parVente = new Map();
-        for (const t of Array.isArray(anciennes) ? anciennes : []) {
-            parVente.set(String(t.venteId || t.id), t);
-        }
-        const vues = new Set();
-        const lignes = ventes.map(v => {
-            const ancienne = parVente.get(String(v.id));
-            if (ancienne) vues.add(ancienne);
-            return venteVersLigne(v, ancienne);
-        });
-        // Anciennes transactions absentes de la base (ventes annulées avant la mise à jour).
-        for (const t of Array.isArray(anciennes) ? anciennes : []) {
-            if (!vues.has(t) && !t.venteId) lignes.push(t);
-        }
-        // Ordre d'affichage attendu par l'écran : du plus ancien au plus récent (il inverse ensuite).
-        lignes.sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
+        const lignes = await chargerTransactionsBase();
         const signature = JSON.stringify(lignes.map(l => [l.id, l.statut, l.total, l.montantPaye, l.resteAPayer, l.retoursMontant]));
         listeDepuisBase = lignes;
         if (signature !== signatureBase) {
@@ -1916,7 +1875,7 @@ function initialiserActionsTransactions() {
             ) {
 
                 const transaction =
-                    getTransactions().find(
+                    transactionsCourantes().find(
                         item => String(item.id).trim() === String(id).trim()
                     );
 
@@ -1936,7 +1895,7 @@ function initialiserActionsTransactions() {
             ) {
 
                 const transactions =
-                    getTransactions();
+                    transactionsCourantes();
 
 
                 const transaction =
@@ -2019,8 +1978,9 @@ function afficherDetailsTransaction(
     id
 ) {
 
+    // Montants et statut de la base ; articles de l'ancienne transaction.
     const transactions =
-        getTransactions();
+        transactionsCourantes();
 
 
     const transaction =
