@@ -64,9 +64,12 @@ Dernière mise à jour : 28/11/2026
 - Retours (28/11) : partiels ou complets, admin/gestionnaire, motif obligatoire (tables `retours`, `lignes_retour`, migration v6). Valeur = part du total (remise et taxe au prorata, dernier retour prend le reste exact). Sur un crédit, la valeur réduit d'abord la dette ; le remboursement est plafonné à l'argent versé et peut être partiel (politique). Stock rendu au coût figé. Tableau de bord et graphique nets des retours (à la date du retour). Annulation refusée après un retour. Bouton RETOUR sur l'écran Transactions. 48 tests OK + vérifié dans Electron.
 - Écrans lus dans la base (29/11) : liste des transactions (`listerVentes`, montants/statuts/clients de la base ; anciennes ventes VOID non reprises restent affichées), Rapo (entrées de stock) et Rapo stock (état valorisé, historique, totaux) via `etatStock`/`mouvementsStock` ; l'historique de stock antérieur à la mise en service est lu dans l'ancien stockage et marqué « ancienne version ». 50 tests OK + vérifié dans Electron.
 - Derniers écrans (29/11) : module `Vente/Donnees/ventesBase.js` (liste fusionnée base + identifiants anciens). Écran Dèt (liste, historique des versements avec retours, impression), détail VOIR des transactions et activités récentes du tableau de bord lus dans la base. `EtatCompte.js` n'est utilisé par aucun écran (laissé tel quel).
+- Serveur Python (29/11), dossier `serveur/` : bibliothèque standard uniquement (rien à installer). Reçoit les files d'envoi des caisses (`/api/sync/envoyer`, jeton par caisse, gzip, lots de 500 max), idempotent sur l'identifiant de l'opération, applique ventes, paiements de crédit, retours, annulations, mouvements, clients, produits. Comptes web (admin/gestionnaire) à mot de passe haché, sessions 30 jours, 5 échecs max / 15 min. `/api/tableau-de-bord` : ventes et bénéfice du jour et du mois (nets des retours), crédit restant, meilleurs produits, alertes de stock, dernière synchro par caisse. 7 tests Python OK, nourris par une vraie file produite par les services de la caisse. Pas encore : envoi automatique depuis la caisse, page web du tableau de bord.
 - Corrigé dans la PR : `tauxRabe is not defined` dans `meteStatistik` (cassait le bouton PEYE sur `main`), `showSoftMessage` non définie.
 
 ## Problèmes connus
+- Serveur : le stock affiché est la valeur après le dernier mouvement reçu de chaque magasin. Avec 2 caisses qui ont chacune leur propre base, le stock de chaque caisse est séparé : à décider (une base partagée par magasin, ou stock tenu par le serveur).
+- Serveur : `creerProduit` (caisse) ne met pas le produit dans la file d'envoi (seul `produitsService` le fait) ; les produits créés ainsi n'apparaissent pas dans les alertes de stock du serveur.
 - Transition : produits, stock et ventes existent en double (SQLite = vérité, localStorage = copie pour tableau de bord/rapports/transactions). Si les deux divergent, la vente est refusée (contrôle du total).
 - Le bouton « APLIKE TAKS 10% » applique 10 % en dur ; si l'admin configure un autre taux, la base refusera la vente (écart de total) : à aligner.
 
@@ -76,4 +79,6 @@ Dernière mise à jour : 28/11/2026
 ## Prochaine étape
 1. Tester la PR #1 sur le PC Windows, puis la fusionner.
 2. Tous les écrans affichent les chiffres de la base. Reste à retirer l'écriture dans l'ancien stockage (une fois la PR testée sur le PC).
-4. Serveur Python + synchronisation.
+3. Envoi automatique de la file depuis la caisse vers le serveur (adresse + jeton saisis par l'admin, essais espacés si pas d'internet).
+4. Page web du tableau de bord servie par le serveur.
+5. Hébergement en ligne (HTTPS) à choisir avec l'utilisateur.
