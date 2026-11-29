@@ -120,6 +120,14 @@ def creer_gestionnaire(etat: Etat):
                     with etat.verrou:
                         self._ok(base.tableau_de_bord(etat.db, q))
                 return self._traiter(action)
+            if url.path == "/api/sync/stock":
+                def action():
+                    with etat.verrou:
+                        caisse = base.caisse_du_jeton(etat.db, self._jeton())
+                        if not caisse:
+                            raise base.ErreurServeur("CAISSE_INCONNUE", "Jeton de caisse invalide.", 401)
+                        self._ok(base.stock_pour_caisse(etat.db, caisse))
+                return self._traiter(action)
             if url.path in ("/", "/index.html"):
                 page = DOSSIER_WEB / "index.html"
                 if page.exists():

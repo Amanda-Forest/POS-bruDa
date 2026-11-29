@@ -58,7 +58,7 @@ class TestReception(unittest.TestCase):
         self.assertEqual(t["credit"]["resteCentimes"], attendu["reste_du_centimes"])
         self.assertEqual(t["credit"]["clientsAvecSolde"], 1)
         self.assertEqual(t["meilleursProduits"][0]["quantiteMilli"], 4000)  # 2 + 3 - 1 rendu
-        stock = self.db.execute("SELECT stock_apres_milli FROM mouvements_stock ORDER BY cree_le DESC, id DESC").fetchone()[0]
+        stock = self.db.execute("SELECT quantite_milli FROM stock").fetchone()[0]
         self.assertEqual(stock, self.f["attendu"]["stock"])
 
     def test_renvoyer_le_meme_lot_ne_compte_rien_deux_fois(self):
@@ -78,6 +78,45 @@ class TestReception(unittest.TestCase):
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM evenements").fetchone()[0], 0)
         r = base.recevoir_lot(self.db, self.caisse, self.f["outbox"])
         self.assertEqual(r["rejetes"], [])
+
+    def test_stock_du_magasin_tenu_par_le_serveur_pour_deux_caisses(self):
+        _, jeton2 = base.ajouter_caisse(self.db, "Caisse 2")
+        caisse2 = base.caisse_du_jeton(self.db, jeton2)
+        base.recevoir_lot(self.db, self.caisse, self.f["outbox"])
+        stock_c1 = self.f["attendu"]["stock"]                       # 6 savons après les opérations de la caisse 1
+
+        # La caisse 2 vend 2 savons du même produit (hors ligne, puis envoi).
+        vente = json.loads(next(e for e in self.f["outbox"] if e["type"] == "VENTE")["payload"])
+        vente2 = dict(vente, id="v2", numero="M1-C2-000001", caisse_id="cai-2")
+        vente2["lignes"] = [dict(l, id="l2-" + str(i), vente_id="v2") for i, l in enumerate(vente["lignes"])]
+        vente2["paiements"] = [dict(pa, id="p2-" + str(i), vente_id="v2") for i, pa in enumerate(vente["paiements"])]
+        vente2["mouvements"] = [dict(m, id="m2-" + str(i), operation_id="v2") for i, m in enumerate(vente["mouvements"])]
+        r = base.recevoir_lot(self.db, caisse2, [{"id": "e2-1", "type": "VENTE", "entite_id": "v2", "payload": vente2}])
+        self.assertEqual(r["rejetes"], [])
+        produit = vente["lignes"][0]["produit_id"]
+        q = lambda: self.db.execute("SELECT SUM(quantite_milli) FROM stock WHERE produit_id = ?", (produit,)).fetchone()[0]
+        self.assertEqual(q(), stock_c1 - 2000)
+
+        # La caisse 2 envoie aussi un stock repris de l'ancienne version : ignoré, signalé, pas de stock doublé.
+        r = base.recevoir_lot(self.db, caisse2, [{"id": "e2-2", "type": "STOCK_INITIAL", "entite_id": produit, "payload": {
+            "mouvement_id": "mi-2", "magasin_id": "mag-1", "produit_id": produit, "quantite_milli": 8000,
+            "cout_unitaire_centimes": 2000, "cree_le": "2026-11-29T00:00:00.000Z"}}])
+        self.assertEqual(r["rejetes"], [])
+        self.assertEqual(q(), stock_c1 - 2000)
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM conflits_stock").fetchone()[0], 1)
+        self.assertEqual(base.tableau_de_bord(self.db, PERIODES)["conflitsStock"], 1)
+
+        # Chaque caisse peut lire le stock du magasin entier.
+        lu = base.stock_pour_caisse(self.db, base.caisse_du_jeton(self.db, self.jeton))
+        self.assertEqual([(x["produit_id"], x["quantite_milli"]) for x in lu["stock"]], [(produit, stock_c1 - 2000)])
+
+    def test_stock_initial_applique_une_fois_si_le_serveur_ne_connait_pas_le_produit(self):
+        e = {"id": "e1", "type": "STOCK_INITIAL", "entite_id": "pX", "payload": {
+            "mouvement_id": "mi-1", "magasin_id": "mag-1", "produit_id": "pX", "quantite_milli": 5000,
+            "cout_unitaire_centimes": 100, "cree_le": "2026-11-29T00:00:00.000Z"}}
+        base.recevoir_lot(self.db, self.caisse, [e])
+        base.recevoir_lot(self.db, self.caisse, [e])
+        self.assertEqual(self.db.execute("SELECT quantite_milli FROM stock WHERE produit_id = 'pX'").fetchone()[0], 5000)
 
     def test_operation_illisible_rejetee_seule(self):
         lot = [{"id": "x1", "type": "VENTE", "payload": "{pas du json"}, {"id": "", "type": "VENTE", "payload": "{}"}] \
@@ -157,6 +196,11 @@ class TestHttp(unittest.TestCase):
         self.assertEqual(statut, 200)
         self.assertEqual(r["data"]["jour"]["nombreVentes"], 2)
         self.assertIsNotNone(r["data"]["caisses"][0]["derniereSynchro"])
+        statut, r = self.appel("/api/sync/stock", jeton=self.jeton_caisse)
+        self.assertEqual(statut, 200)
+        self.assertEqual(r["data"]["stock"][0]["quantite_milli"], f["attendu"]["stock"])
+        statut, _ = self.appel("/api/sync/stock", jeton=session)   # une session web n'est pas une caisse
+        self.assertEqual(statut, 401)
 
     def test_refus_sans_jeton_de_caisse_et_blocage_apres_5_echecs(self):
         statut, r = self.appel("/api/sync/envoyer", {"evenements": []}, "faux")

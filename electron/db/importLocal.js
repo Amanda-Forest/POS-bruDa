@@ -28,6 +28,11 @@ function texte(...valeurs) {
   return "";
 }
 
+function ajouterOutbox(db, type, entiteId, payload, creeLe) {
+  db.prepare("INSERT INTO sync_outbox (id, type, entite_id, payload, cree_le) VALUES (?,?,?,?,?)")
+    .run(randomUUID(), type, entiteId, JSON.stringify(payload), creeLe);
+}
+
 function importerDonneesLocales(db, snapshot = {}) {
   if (lireConfig(db).import_local_fait) return { dejaFait: true };
   const config = lireConfig(db);
@@ -68,14 +73,20 @@ function importerDonneesLocales(db, snapshot = {}) {
       db.prepare(
         `INSERT INTO stock (magasin_id, produit_id, quantite_milli, cout_moyen_centimes) VALUES (?,?,?,?)`
       ).run(magasinId, id, quantite, cout);
+      const mouvementId = randomUUID();
       if (quantite !== 0) {
         db.prepare(
           `INSERT INTO mouvements_stock (id, magasin_id, produit_id, type, quantite_milli, cout_unitaire_centimes,
              stock_apres_milli, operation_id, motif, utilisateur_id, cree_le) VALUES (?,?,?,?,?,?,?,?,?,?,?)`
-        ).run(randomUUID(), magasinId, id, "AJUSTEMENT", quantite, cout, quantite, null,
+        ).run(mouvementId, magasinId, id, "AJUSTEMENT", quantite, cout, quantite, null,
               "Reprise des données de l'ancienne version", "import", t);
         rapport.stocks++;
       }
+      // Envoyés au serveur, qui tient le stock du magasin. STOCK_INITIAL n'est appliqué par le serveur
+      // que s'il ne connaît pas encore de stock pour ce produit (pas de stock doublé par une 2e caisse).
+      ajouterOutbox(db, "PRODUIT", id, { ...db.prepare("SELECT * FROM produits WHERE id = ?").get(id) }, t);
+      ajouterOutbox(db, "STOCK_INITIAL", id, { mouvement_id: mouvementId, magasin_id: magasinId, produit_id: id,
+        quantite_milli: quantite, cout_unitaire_centimes: cout, cree_le: t }, t);
     }
 
     for (const c of comptes) {
@@ -114,7 +125,7 @@ function importerClientsLocaux(db, listeClients) {
     for (const c of liste) {
       const nom = texte(c?.nom, c?.name);
       if (!nom) continue;
-      trouverOuCreerClient(db, { id: texte(c?.id) || undefined, nom, telephone: texte(c?.telephone, c?.phone) });
+      trouverOuCreerClient(db, { id: texte(c?.id) || undefined, nom, telephone: texte(c?.telephone, c?.phone) }, ajouterOutbox);
       importes++;
     }
     db.prepare("INSERT INTO config (cle, valeur) VALUES ('import_clients_fait', ?)").run(new Date().toISOString());
@@ -157,7 +168,7 @@ function importerVentesLocales(db, transactions) {
       const nom = texte(tr.client?.nom, tr.clientNom);
       if (reste > 0 && !nom) { rapport.ignores.push({ id, raison: "crédit sans nom de client" }); continue; }
       const client = nom
-        ? trouverOuCreerClient(db, { id: texte(tr.clientId, tr.client?.id) || undefined, nom, telephone: texte(tr.client?.telephone) })
+        ? trouverOuCreerClient(db, { id: texte(tr.clientId, tr.client?.id) || undefined, nom, telephone: texte(tr.client?.telephone) }, ajouterOutbox)
         : null;
 
       const paye = total - reste;
@@ -196,8 +207,8 @@ function importerVentesLocales(db, transactions) {
              montant_htg_centimes, utilisateur_id, cree_le) VALUES (?,?,'REPRISE','HTG',?,100,?,'REPRISE',?)`
         ).run(randomUUID(), id, paye, paye, date);
       }
-      db.prepare("INSERT INTO sync_outbox (id, type, entite_id, payload, cree_le) VALUES (?,?,?,?,?)")
-        .run(randomUUID(), "VENTE_REPRISE", id, JSON.stringify({ id, numero, clientId: client ? client.id : null, total, paye, reste }), t);
+      // Vente complète (lignes et déjà payé) : le serveur la compte comme les autres. Aucun mouvement de stock.
+      ajouterOutbox(db, "VENTE", id, require("./venteService").lireVente(db, id), t);
       rapport.ventes++;
       if (reste > 0) { rapport.credits++; rapport.resteDuCentimes += reste; }
       rapport.ids.push(id);

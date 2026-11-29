@@ -96,6 +96,30 @@ MIGRATIONS = [
     );
     CREATE INDEX idx_mvt_produit ON mouvements_stock(magasin_id, produit_id, cree_le);
     """,
+    # v2 : le serveur tient le stock du magasin, toutes caisses confondues.
+    # quantite = stock initial + somme des mouvements reçus de toutes les caisses.
+    """
+    CREATE TABLE stock (
+      magasin_id     TEXT NOT NULL,
+      produit_id     TEXT NOT NULL,
+      quantite_milli INTEGER NOT NULL DEFAULT 0,
+      modifie_le     TEXT NOT NULL,
+      PRIMARY KEY (magasin_id, produit_id)
+    );
+    INSERT INTO stock (magasin_id, produit_id, quantite_milli, modifie_le)
+      SELECT magasin_id, produit_id, SUM(quantite_milli), MAX(cree_le) FROM mouvements_stock GROUP BY magasin_id, produit_id;
+    -- Stock initial envoyé par une 2e caisse alors que le serveur avait déjà ce produit : non appliqué, à vérifier.
+    CREATE TABLE conflits_stock (
+      id             TEXT PRIMARY KEY,
+      caisse_id      TEXT NOT NULL,
+      magasin_id     TEXT NOT NULL,
+      produit_id     TEXT NOT NULL,
+      quantite_milli INTEGER NOT NULL,
+      motif          TEXT NOT NULL,
+      cree_le        TEXT NOT NULL
+    );
+    ALTER TABLE caisses ADD COLUMN magasin_id TEXT;
+    """,
 ]
 
 TAILLE_MAX_LOT = 500
@@ -284,11 +308,38 @@ def _retour(db, _caisse_id, p):
             db.execute("UPDATE ventes SET reste_du_centimes = ?, statut_paiement = ? WHERE id = ?", (reste, statut, v["id"]))
 
 
-def _mouvement(db, _caisse_id, p):
+def _ajouter_au_stock(db, magasin_id, produit_id, delta, le):
     db.execute(
+        """INSERT INTO stock (magasin_id, produit_id, quantite_milli, modifie_le) VALUES (?,?,?,?)
+           ON CONFLICT(magasin_id, produit_id) DO UPDATE SET quantite_milli = quantite_milli + excluded.quantite_milli,
+             modifie_le = excluded.modifie_le""",
+        (magasin_id, produit_id, delta, le))
+
+
+def _mouvement(db, caisse_id, p):
+    db.execute("UPDATE caisses SET magasin_id = ? WHERE id = ? AND magasin_id IS NULL", (p["magasin_id"], caisse_id))
+    cur = db.execute(
         """INSERT OR IGNORE INTO mouvements_stock (id, magasin_id, produit_id, type, quantite_milli,
              stock_apres_milli, cree_le) VALUES (?,?,?,?,?,?,?)""",
         (p["id"], p["magasin_id"], p["produit_id"], p["type"], p["quantite_milli"], p["stock_apres_milli"], p["cree_le"]))
+    if cur.rowcount == 1:  # un mouvement déjà reçu ne compte pas deux fois
+        _ajouter_au_stock(db, p["magasin_id"], p["produit_id"], p["quantite_milli"], p["cree_le"])
+
+
+def _stock_initial(db, caisse_id, p):
+    """Stock repris de l'ancienne version sur une caisse. Appliqué seulement si le serveur
+    ne connaît encore aucun stock pour ce produit : une 2e caisse ne peut pas doubler le stock."""
+    deja = db.execute("SELECT 1 FROM stock WHERE magasin_id = ? AND produit_id = ?",
+                      (p["magasin_id"], p["produit_id"])).fetchone()
+    if deja:
+        db.execute(
+            "INSERT OR IGNORE INTO conflits_stock (id, caisse_id, magasin_id, produit_id, quantite_milli, motif, cree_le) VALUES (?,?,?,?,?,?,?)",
+            (p["mouvement_id"], caisse_id, p["magasin_id"], p["produit_id"], p["quantite_milli"],
+             "Stock initial ignoré : le serveur avait déjà un stock pour ce produit.", p["cree_le"]))
+        return
+    _mouvement(db, caisse_id, {"id": p["mouvement_id"], "magasin_id": p["magasin_id"], "produit_id": p["produit_id"],
+                               "type": "AJUSTEMENT", "quantite_milli": p["quantite_milli"],
+                               "stock_apres_milli": p["quantite_milli"], "cree_le": p["cree_le"]})
 
 
 def _produit(db, _caisse_id, p):
@@ -318,6 +369,7 @@ APPLIQUER = {
     "ANNULATION_VENTE": _annulation,
     "RETOUR": _retour,
     "MOUVEMENT_STOCK": _mouvement,
+    "STOCK_INITIAL": _stock_initial,
     "PRODUIT": _produit,
     "CLIENT": _client,
 }
@@ -416,15 +468,11 @@ def tableau_de_bord(db, periodes):
            ) GROUP BY produit_id HAVING SUM(q) > 0 ORDER BY quantiteMilli DESC, montantCentimes DESC LIMIT 5""",
         (md, mf, md, mf)).fetchall()
 
-    # Stock = valeur après le dernier mouvement reçu, par produit et magasin.
+    # Stock tenu par le serveur (toutes caisses du magasin).
     stock = db.execute(
-        """WITH dernier AS (
-             SELECT produit_id, stock_apres_milli,
-                    ROW_NUMBER() OVER (PARTITION BY magasin_id, produit_id ORDER BY cree_le DESC, id DESC) rang
-             FROM mouvements_stock)
-           SELECT p.id, p.nom, p.seuil_alerte_milli seuil,
-                  (SELECT SUM(d.stock_apres_milli) FROM dernier d WHERE d.produit_id = p.id AND d.rang = 1) quantite
-           FROM produits p WHERE p.actif = 1""").fetchall()
+        """SELECT p.id, p.nom, p.seuil_alerte_milli seuil, SUM(s.quantite_milli) quantite
+           FROM produits p JOIN stock s ON s.produit_id = p.id
+           WHERE p.actif = 1 GROUP BY p.id""").fetchall()
     alertes = [{"produitId": s["id"], "nom": s["nom"], "quantiteMilli": s["quantite"],
                 "etat": "RUPTURE" if s["quantite"] <= 0 else "FAIBLE"}
                for s in stock if s["quantite"] is not None and s["quantite"] <= s["seuil"]]
@@ -438,5 +486,18 @@ def tableau_de_bord(db, periodes):
         "meilleursProduits": [dict(r) for r in meilleurs],
         "alertesStock": alertes[:20],
         "caisses": [{"nom": c["nom"], "derniereSynchro": c["derniere_synchro"]} for c in caisses],
+        "conflitsStock": db.execute("SELECT COUNT(*) FROM conflits_stock").fetchone()[0],
         "genereLe": maintenant(),
     }
+
+
+def stock_pour_caisse(db, caisse, magasin_id=None):
+    """Ce que le serveur sait du stock, pour que chaque caisse affiche le stock de tout le magasin.
+    La caisse y ajoute ses propres mouvements pas encore envoyés."""
+    magasin = magasin_id or caisse.get("magasin_id")
+    filtre, params = ("WHERE s.magasin_id = ?", (magasin,)) if magasin else ("", ())
+    lignes = db.execute(
+        f"""SELECT s.magasin_id, s.produit_id, s.quantite_milli, s.modifie_le FROM stock s {filtre}
+            ORDER BY s.produit_id""", params).fetchall()
+    dernier = db.execute("SELECT MAX(recu_le) FROM evenements").fetchone()[0]
+    return {"stock": [dict(r) for r in lignes], "dernierEvenementRecu": dernier, "genereLe": maintenant()}
