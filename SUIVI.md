@@ -3,7 +3,7 @@
 Dernière mise à jour : 28/11/2026
 
 ## Projet existant
-- Dossier : `C:\Users\Manda\Desktop\SoftinfoWebPratique_EXE` (pas de dépôt Git).
+- Dossier : sur le PC Windows de l utilisateur (clone Git de ce dépôt).
 - Electron 44 + HTML/JS vanilla (modules ES) + Bootstrap. Écran d'entrée `index.html` → `Vente/`.
 - Données : `localStorage` uniquement (clés `softvann_*`).
 - Code métier : `Vente/Donnees/` (Storage.js, cart.js, transactions.js, StockMouvements.js, ComptesStorage.js, SyncManager.js, backup.js).
