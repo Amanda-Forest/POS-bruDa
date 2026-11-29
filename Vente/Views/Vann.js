@@ -40,8 +40,82 @@ import {
 } from "../Donnees/transactions.js";
 
 import {
-    getConfiguration
+    getConfiguration,
+    creerOuRecupererClient
 } from "../Donnees/Storage.js";
+
+import {
+    apiDisponible,
+    appeler,
+    demandeVenteDepuisPanier,
+    versCentimes
+} from "../Donnees/posApi.js";
+
+
+// ======================================================
+// ENREGISTREMENT DANS LA BASE LOCALE (SQLite)
+// La vente est d'abord enregistrée durablement dans la base.
+// Si la base refuse (droits, écart de total, produit inconnu...),
+// rien n'est enregistré nulle part et le message est affiché.
+// ======================================================
+
+// showSoftMessage était appelée sans être définie (erreur à l'écran crédit).
+function showSoftMessage(message, type = "info") {
+
+    const methode =
+        { danger: "error", warning: "warning", success: "success" }[type]
+        ||
+        "info";
+
+    (notify[methode] || notify.info).call(notify, message);
+
+}
+
+
+let venteEnCours = false;
+
+async function enregistrerVenteDansBase(demande, afficherErreur) {
+
+    if (!apiDisponible()) {
+        return { ok: true, vente: null, alertes: [] };
+    }
+
+    if (venteEnCours) {
+        return { ok: false };
+    }
+
+    venteEnCours = true;
+
+    try {
+
+        const resultat =
+            await appeler("enregistrerVente", demande);
+
+        for (const alerte of resultat.alertes || []) {
+            notify.warning?.(
+                alerte.type === "STOCK_NEGATIF"
+                    ? `Stock négatif : ${alerte.nom}`
+                    : `Stock faible : ${alerte.nom}`
+            );
+        }
+
+        return { ok: true, vente: resultat.vente, alertes: resultat.alertes || [] };
+
+    } catch (erreur) {
+
+        console.error("❌ VENTE REFUSÉE PAR LA BASE :", erreur);
+
+        afficherErreur(erreur.message);
+
+        return { ok: false };
+
+    } finally {
+
+        venteEnCours = false;
+
+    }
+
+}
 
 
 // ======================================================
@@ -1912,7 +1986,7 @@ function calculerMonnen() {
 // CONFIRME PEYE
 // ======================================================
 
-function confirmerPeye() {
+async function confirmerPeye() {
 
     if (
         !Array.isArray(panye)
@@ -2063,6 +2137,45 @@ function confirmerPeye() {
             })
         );
 
+    // ==================================================
+    // 1. BASE LOCALE (source de vérité)
+    // ==================================================
+
+    const enregistrement =
+        await enregistrerVenteDansBase(
+            demandeVenteDepuisPanier(
+                panier,
+                {
+                    rabe,
+                    taxeAppliquee:
+                        Number(stats?.tauxTaks || 0) > 0,
+                    totalAffiche:
+                        total,
+                    paiements: [
+                        {
+                            mode: "CASH",
+                            devise: "HTG",
+                            montantCentimes:
+                                versCentimes(montantBay)
+                        }
+                    ]
+                }
+            ),
+            message =>
+                afficherMessagePeye(
+                    message,
+                    "danger"
+                )
+        );
+
+    if (!enregistrement.ok) {
+        return;
+    }
+
+    // ==================================================
+    // 2. ANCIEN STOCKAGE (écrans existants, en transition)
+    // ==================================================
+
     let transaction;
 
     try {
@@ -2076,6 +2189,11 @@ function confirmerPeye() {
 
                     paiement:
                         "ESPECES",
+
+                    venteId:
+                        enregistrement.vente?.id
+                        ||
+                        null,
 
                     statut:
                         "PAYEE",
@@ -5018,7 +5136,7 @@ function fermerModalKredi() {
 // TRAITER VENTE KREDI
 // ======================================================
 
-function traiterKredi() {
+async function traiterKredi() {
 
     if (
         !Array.isArray(panye)
@@ -5204,6 +5322,61 @@ function traiterKredi() {
             })
         );
 
+    // ==================================================
+    // 1. BASE LOCALE (source de vérité)
+    // ==================================================
+
+    const clientKredi =
+        creerOuRecupererClient({
+            nom,
+            telephone
+        });
+
+    const enregistrementKredi =
+        await enregistrerVenteDansBase(
+            demandeVenteDepuisPanier(
+                panier,
+                {
+                    rabe,
+                    // Client créé ou retrouvé dans la base, dans la même opération que la vente.
+                    client: {
+                        id:
+                            clientKredi?.id,
+                        nom,
+                        telephone
+                    },
+                    taxeAppliquee:
+                        Number(stats?.tauxTaks || 0) > 0,
+                    totalAffiche:
+                        total,
+                    paiements:
+                        montantPaye > 0
+                            ? [
+                                {
+                                    mode: "CASH",
+                                    devise: "HTG",
+                                    montantCentimes:
+                                        versCentimes(montantPaye)
+                                }
+                            ]
+                            : []
+                }
+            ),
+            message =>
+                showSoftMessage(
+                    message,
+                    "danger"
+                )
+        );
+
+    if (!enregistrementKredi.ok) {
+        return;
+    }
+
+    // ==================================================
+    // 2. ANCIEN STOCKAGE (écrans existants, en transition)
+    // ==================================================
+
     let transaction;
 
     try {
@@ -5217,6 +5390,11 @@ function traiterKredi() {
 
                     paiement:
                         "KREDI",
+
+                    venteId:
+                        enregistrementKredi.vente?.id
+                        ||
+                        null,
 
                     statut:
                         "KREDI",

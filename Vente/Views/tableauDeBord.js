@@ -25,6 +25,15 @@ import {
 
 import { notify } from "../controllers/Notifications.js";
 
+import {
+    apiDisponible,
+    appeler
+} from "../Donnees/posApi.js";
+
+import {
+    chargerTransactionsBase
+} from "../Donnees/ventesBase.js";
+
 
 // ===========================================================
 // CONSTANTES
@@ -1942,6 +1951,173 @@ const ventes =
     // =======================================================
 
     chargerStatutBackup();
+
+    // =======================================================
+    // CHIFFRES DE LA BASE (source de vérité)
+    // Remplacent les chiffres calculés depuis l'ancien stockage.
+    // =======================================================
+
+    appliquerChiffresBase();
+
+}
+
+
+// ===========================================================
+// CHIFFRES DE LA BASE LOCALE
+// ===========================================================
+
+// Mêmes tranches (et même ordre) que les étiquettes du graphique.
+function tranchesGraphique(periode) {
+
+    const maintenant = new Date();
+    const a = maintenant.getFullYear();
+    const m = maintenant.getMonth();
+    const j = maintenant.getDate();
+    const tranche = (debut, fin) => ({ debut: debut.toISOString(), fin: fin.toISOString() });
+
+    if (periode === "annee") {
+        return Array.from({ length: 12 }, (_, i) => tranche(new Date(a, i, 1), new Date(a, i + 1, 1)));
+    }
+
+    if (periode === "6mois") {
+        return Array.from({ length: 6 }, (_, k) => {
+            const i = 5 - k;
+            return tranche(new Date(a, m - i, 1), new Date(a, m - i + 1, 1));
+        });
+    }
+
+    return Array.from({ length: 30 }, (_, k) => {
+        const i = 29 - k;
+        return tranche(new Date(a, m, j - i), new Date(a, m, j - i + 1));
+    });
+
+}
+
+async function mettreAJourGraphiqueDepuisBase(periode) {
+
+    if (!apiDisponible() || !graphiqueVentesInstance) {
+        return false;
+    }
+
+    const graphique = graphiqueVentesInstance;
+
+    try {
+
+        const series = await appeler("ventesParTranche", tranchesGraphique(periode));
+
+        // Le graphique a pu être recréé entre-temps (changement de période).
+        if (graphique !== graphiqueVentesInstance) {
+            return false;
+        }
+
+        graphique.data.datasets[0].data =
+            series.map(x => x.ventesCentimes / 100);
+
+        graphique.update();
+
+        return true;
+
+    } catch (erreur) {
+
+        console.warn("⚠️ Graphique (base) :", erreur.message);
+        return false;
+
+    }
+
+}
+
+function periodesLocales() {
+
+    const maintenant = new Date();
+    const a = maintenant.getFullYear();
+    const m = maintenant.getMonth();
+    const j = maintenant.getDate();
+
+    return {
+        jourDebut: new Date(a, m, j).toISOString(),
+        jourFin: new Date(a, m, j + 1).toISOString(),
+        moisDebut: new Date(a, m, 1).toISOString(),
+        moisFin: new Date(a, m + 1, 1).toISOString()
+    };
+
+}
+
+const enHtg =
+    centimes => formatMontant(Number(centimes || 0) / 100);
+
+const enUnites =
+    milli => Number(milli || 0) / 1000;
+
+async function appliquerChiffresBase() {
+
+    if (!apiDisponible()) {
+        return false;
+    }
+
+    let t;
+
+    try {
+
+        t = await appeler("tableauDeBord", periodesLocales());
+
+    } catch (erreur) {
+
+        // Accès refusé (caissier) ou base indisponible : on garde l'affichage existant.
+        console.warn("⚠️ Tableau de bord (base) :", erreur.message);
+        return false;
+
+    }
+
+    setDashboardValue("#dashChiffreAffaires", enHtg(t.chiffreAffairesCentimes));
+    setDashboardValue("#dashBenefice", enHtg(t.beneficeCentimes));
+    setDashboardValue("#dashVentesAujourdHui", enHtg(t.jour.ventesCentimes));
+    setDashboardValue("#dashTransactionsJour", `${t.jour.nombreVentes} transaction(s)`);
+
+    setDashboardValue("#dashProduitsStock", t.stock.produits);
+    setDashboardValue("#dashStockNormal", `${t.stock.normal} en stock normal`);
+    setDashboardValue("#dashStockNormalNombre", `${t.stock.normal} produits`);
+    setDashboardValue("#dashStockFaible", `${t.stock.faible} produits`);
+    setDashboardValue("#dashRuptureStock", `${t.stock.rupture} produits`);
+
+    setDashboardValue("#dashTotalCredit", enHtg(t.credit.totalCentimes));
+    setDashboardValue("#dashCreditRecupere", enHtg(t.credit.recupereCentimes));
+    setDashboardValue("#dashResteCredit", enHtg(t.credit.resteCentimes));
+    setDashboardValue("#dashClientsImpaye", `${t.credit.clientsAvecSolde} client(s) avec solde impayé`);
+
+    setDashboardValue("#dashPanierMoyen", enHtg(t.jour.panierMoyenCentimes));
+    setDashboardValue("#dashTransactionsResume", t.jour.nombreVentes);
+    setDashboardValue("#dashNouveauxClients", t.jour.nouveauxClients);
+    setDashboardValue("#dashProduitsVendus", enUnites(t.jour.quantiteVendueMilli));
+
+    const tbody = document.querySelector("#listeProduitsVendus");
+
+    if (tbody) {
+
+        tbody.innerHTML =
+            t.meilleursProduits.length === 0
+                ? `<tr><td colspan="4" class="text-center text-muted py-4">Aucune vente ce mois</td></tr>`
+                : t.meilleursProduits.map((p, i) => `
+                    <tr>
+                        <td><strong>${i + 1}</strong></td>
+                        <td>${escapeHtml(p.nom)}</td>
+                        <td>${enUnites(p.quantiteMilli)} unités</td>
+                        <td class="text-success fw-bold">${enHtg(p.montantCentimes)}</td>
+                    </tr>`).join("");
+
+    }
+
+    // Activités récentes : ventes de la base (annulées exclues).
+    try {
+        const ventes = (await chargerTransactionsBase()).filter(t => t.statut !== "VOID");
+        chargerActivites(ventes);
+    } catch (erreur) {
+        console.warn("⚠️ Activités (base) :", erreur.message);
+    }
+
+    const dashboard = document.querySelector(".dashboard-softvann");
+    if (dashboard) dashboard.dataset.source = "base";
+
+    return true;
 
 }
 
@@ -4195,6 +4371,9 @@ function creerGraphiqueVentes() {
         console.log(
             "✅ GRAPH VENTES KREYE AVÈK SIKSÈ."
         );
+
+        // Les montants viennent ensuite de la base (source de vérité).
+        mettreAJourGraphiqueDepuisBase(periode);
 
     }
     catch (erreur) {

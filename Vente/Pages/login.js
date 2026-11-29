@@ -15,6 +15,168 @@ import {
 // PAGE LOGIN
 // ======================================================
 
+import {
+    apiDisponible,
+    appeler,
+    lireDonneesLocales,
+    effacerMotsDePasseLocaux,
+    relierCreditsRepris
+} from "../Donnees/posApi.js";
+
+
+// ======================================================
+// BASE LOCALE (Electron) : reprise des anciennes données
+// puis connexion avec mots de passe hachés.
+// ======================================================
+
+let preparationBase = null;
+
+function preparerBaseLocale() {
+
+    if (!preparationBase) {
+
+        preparationBase =
+            appeler("preparer", lireDonneesLocales())
+                .then(rapport => {
+
+                    if (!rapport.dejaFait) {
+                        console.log("✅ Reprise des anciennes données :", rapport);
+                    }
+
+                    // Les mots de passe sont maintenant hachés dans la base.
+                    effacerMotsDePasseLocaux();
+
+                    // Anciennes ventes reprises : les versements sur crédit iront dans la base.
+                    relierCreditsRepris(rapport.ventes?.ids);
+
+                    return rapport;
+
+                });
+
+    }
+
+    return preparationBase;
+
+}
+
+
+function ecrireSessionLocale(utilisateur) {
+
+    // Les autres écrans lisent encore la session ici (lecture seule).
+    // Les droits réels sont vérifiés par la base.
+    localStorage.setItem(
+        "softvann_session",
+        JSON.stringify({
+            id: utilisateur.id,
+            nom: utilisateur.nom,
+            username: utilisateur.username,
+            role: utilisateur.role,
+            dateConnexion: new Date().toISOString()
+        })
+    );
+
+}
+
+
+function afficherChangementMotDePasse(ancienMotDePasse, message) {
+
+    const zone =
+        document.querySelector(".login-zone");
+
+    if (!zone || document.querySelector("#zoneNouveauMdp")) {
+        return;
+    }
+
+    message.className = "message-login message-error";
+    message.textContent =
+        "Premye koneksyon : chwazi yon nouvo mo pas (6 karaktè minimòm).";
+
+    const bloc = document.createElement("div");
+    bloc.id = "zoneNouveauMdp";
+    bloc.innerHTML = `
+        <input type="password" id="nouveauMdp" class="login-input"
+               placeholder="Nouvo mo pas" autocomplete="new-password">
+        <input type="password" id="confirmationMdp" class="login-input"
+               placeholder="Konfime nouvo mo pas" autocomplete="new-password">
+        <button type="button" id="btnNouveauMdp" class="login-button">Chanje mo pas</button>
+    `;
+
+    message.before(bloc);
+
+    document
+        .querySelector("#btnNouveauMdp")
+        .addEventListener("click", async () => {
+
+            const nouveau = document.querySelector("#nouveauMdp").value;
+            const confirmation = document.querySelector("#confirmationMdp").value;
+
+            if (nouveau !== confirmation) {
+                message.className = "message-login message-error";
+                message.textContent = "De mo pas yo pa menm.";
+                return;
+            }
+
+            try {
+
+                const utilisateur =
+                    await appeler("changerMotDePasse", ancienMotDePasse, nouveau);
+
+                ecrireSessionLocale(utilisateur);
+
+                message.className = "message-login message-success";
+                message.textContent = "Mo pas chanje. Koneksyon...";
+
+                setTimeout(ouvrirApplication, 500);
+
+            } catch (erreur) {
+
+                message.className = "message-login message-error";
+                message.textContent = erreur.message;
+
+            }
+
+        });
+
+    document.querySelector("#nouveauMdp").focus();
+
+}
+
+
+async function faireLoginBase(username, password, message) {
+
+    try {
+
+        await preparerBaseLocale();
+
+        const utilisateur =
+            await appeler("connexion", username, password);
+
+        if (utilisateur.doitChangerMotDePasse) {
+            afficherChangementMotDePasse(password, message);
+            return;
+        }
+
+        ecrireSessionLocale(utilisateur);
+
+        message.className = "message-login message-success";
+        message.textContent = "Connexion réussie...";
+
+        setTimeout(ouvrirApplication, 500);
+
+    } catch (erreur) {
+
+        message.className = "message-login message-error";
+        message.textContent = erreur.message;
+
+        const champ = document.querySelector("#loginPassword");
+        champ.value = "";
+        champ.focus();
+
+    }
+
+}
+
+
 export function login() {
 
     return `
@@ -804,7 +966,18 @@ export function initialiserLogin() {
     // CREER ADMIN PAR DEFAUT
     // ==================================================
 
-    initialiserAdmin();
+    if (apiDisponible()) {
+
+        preparerBaseLocale()
+            .catch(erreur =>
+                console.error("❌ Préparation de la base locale :", erreur)
+            );
+
+    } else {
+
+        initialiserAdmin();
+
+    }
 
 
     // ==================================================
@@ -863,7 +1036,15 @@ export function initialiserLogin() {
     // AFFICHER CREATION COMPTE
     // ==================================================
 
-    if (btnAfficherRegister) {
+    // Les comptes sont créés par l'administrateur (Configuration),
+    // jamais depuis l'écran de connexion.
+    if (btnAfficherRegister && apiDisponible()) {
+
+        btnAfficherRegister.style.display = "none";
+
+    }
+
+    if (btnAfficherRegister && !apiDisponible()) {
 
         btnAfficherRegister.addEventListener(
             "click",
@@ -1195,6 +1376,19 @@ export function initialiserLogin() {
         // AUTHENTIFICATION
         // ==========================================
 
+        if (apiDisponible()) {
+
+            faireLoginBase(
+                username,
+                password,
+                message
+            );
+
+            return;
+
+        }
+
+
         const resultat =
             authentifier(
                 username,
@@ -1277,4 +1471,4 @@ function ouvrirApplication() {
     window.location.href =
         "menu.html";
 
-}
+}

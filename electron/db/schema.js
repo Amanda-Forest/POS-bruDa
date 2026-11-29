@@ -128,6 +128,88 @@ const MIGRATIONS = [
   );
   CREATE INDEX idx_outbox_attente ON sync_outbox(envoye_le, cree_le);
   `,
+
+  // v2 : comptes (mots de passe hachés) et journal des opérations sensibles
+  `
+  CREATE TABLE comptes (
+    id                 TEXT PRIMARY KEY,
+    nom                TEXT NOT NULL,
+    username           TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    mot_de_passe_hash  TEXT NOT NULL,
+    role               TEXT NOT NULL CHECK (role IN ('administrateur','gestionnaire','caissier')),
+    actif              INTEGER NOT NULL DEFAULT 1,
+    doit_changer_mdp   INTEGER NOT NULL DEFAULT 0,
+    cree_le            TEXT NOT NULL,
+    modifie_le         TEXT NOT NULL
+  );
+
+  CREATE TABLE journal_audit (
+    id             TEXT PRIMARY KEY,
+    action         TEXT NOT NULL,
+    utilisateur_id TEXT,
+    details        TEXT,
+    cree_le        TEXT NOT NULL
+  );
+  CREATE INDEX idx_audit_date ON journal_audit(cree_le);
+  `,
+
+  // v3 : clients (crédit). Téléphone gardé en chiffres seulement ; '' si inconnu.
+  `
+  CREATE TABLE clients (
+    id         TEXT PRIMARY KEY,
+    nom        TEXT NOT NULL,
+    telephone  TEXT NOT NULL DEFAULT '',
+    cree_le    TEXT NOT NULL,
+    modifie_le TEXT NOT NULL
+  );
+  CREATE INDEX idx_clients_telephone ON clients(telephone);
+  CREATE INDEX idx_ventes_client ON ventes(client_id, reste_du_centimes);
+  `,
+
+  // v4 : origine d'une vente. 'REPRISE' = crédit repris de l'ancienne version
+  // (sans mouvement de stock : le stock repris était déjà diminué).
+  `
+  ALTER TABLE ventes ADD COLUMN origine TEXT NOT NULL DEFAULT 'CAISSE';
+  `,
+
+  // v5 : traçabilité des annulations (la vente reste dans l'historique).
+  `
+  ALTER TABLE ventes ADD COLUMN annulee_le TEXT;
+  ALTER TABLE ventes ADD COLUMN annulee_par TEXT;
+  ALTER TABLE ventes ADD COLUMN motif_annulation TEXT;
+  `,
+
+  // v6 : retours (partiels ou complets). Immuables : jamais de UPDATE ni DELETE.
+  // valeur = part du total de la vente (remise et taxe comprises) correspondant aux articles rendus.
+  // reduction_credit = part de la valeur qui diminue la dette du client ; rembourse = argent rendu.
+  // L'écart (valeur - reduction_credit - rembourse) reste acquis à l'entreprise (politique de remboursement).
+  `
+  CREATE TABLE retours (
+    id                      TEXT PRIMARY KEY,
+    vente_id                TEXT NOT NULL REFERENCES ventes(id),
+    valeur_centimes         INTEGER NOT NULL CHECK (valeur_centimes >= 0),
+    reduction_credit_centimes INTEGER NOT NULL CHECK (reduction_credit_centimes >= 0),
+    rembourse_centimes      INTEGER NOT NULL CHECK (rembourse_centimes >= 0),
+    taxe_centimes           INTEGER NOT NULL,
+    cout_centimes           INTEGER NOT NULL,
+    motif                   TEXT NOT NULL,
+    utilisateur_id          TEXT NOT NULL,
+    cree_le                 TEXT NOT NULL
+  );
+  CREATE INDEX idx_retours_vente ON retours(vente_id);
+  CREATE INDEX idx_retours_date ON retours(cree_le);
+
+  CREATE TABLE lignes_retour (
+    id              TEXT PRIMARY KEY,
+    retour_id       TEXT NOT NULL REFERENCES retours(id),
+    ligne_vente_id  TEXT NOT NULL REFERENCES lignes_vente(id),
+    produit_id      TEXT NOT NULL REFERENCES produits(id),
+    quantite_milli  INTEGER NOT NULL CHECK (quantite_milli > 0),
+    valeur_centimes INTEGER NOT NULL,
+    cout_centimes   INTEGER NOT NULL
+  );
+  CREATE INDEX idx_lignes_retour_ligne ON lignes_retour(ligne_vente_id);
+  `,
 ];
 
 module.exports = { MIGRATIONS };

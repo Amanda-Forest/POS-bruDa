@@ -193,3 +193,35 @@ test("numéros de reçu séquentiels par caisse", () => {
     lignes: [{ produitId, quantiteMilli: 1000 }], paiements: [{ mode: "CASH", devise: "HTG", montantCentimes: 3666 }] }).vente.numero);
   assert.deepEqual(nums, ["M1-C1-000001", "M1-C1-000002", "M1-C1-000003"]);
 });
+
+test("annulation : admin seulement, motif obligatoire, stock rendu, exclue des chiffres, une seule fois", () => {
+  const { tableauDeBord } = require("../rapportsService");
+  const { db, produitId } = basePrete();
+  const v = S.enregistrerVente(db, CAISSIER, { id: nouvelId(), lignes: [{ produitId, quantiteMilli: 3000 }],
+    paiements: [{ mode: "CASH", devise: "HTG", montantCentimes: 11000 }] }).vente;
+  assert.equal(stock(db, produitId), 7000);
+  assert.throws(() => S.annulerVente(db, CAISSIER, { venteId: v.id, motif: "erreur" }), { code: "PERMISSION_REFUSEE" });
+  assert.throws(() => S.annulerVente(db, ADMIN, { venteId: v.id, motif: "  " }), { code: "MOTIF_REQUIS" });
+  const r = S.annulerVente(db, ADMIN, { venteId: v.id, motif: "Erreur de caisse" });
+  assert.equal(r.vente.statut, "ANNULEE");
+  assert.equal(r.vente.motif_annulation, "Erreur de caisse");
+  assert.equal(r.vente.annulee_par, ADMIN.id);
+  assert.equal(stock(db, produitId), 10000);
+  assert.equal(S.stockDepuisMouvements(db, "mag-1", produitId), 10000);
+  // Coût moyen inchangé (retour au coût figé sur la vente).
+  assert.equal(db.prepare("SELECT cout_moyen_centimes c FROM stock WHERE produit_id = ?").get(produitId).c, 2000);
+  const P = { jourDebut: "2000-01-01T00:00:00Z", jourFin: "2100-01-01T00:00:00Z", moisDebut: "2000-01-01T00:00:00Z", moisFin: "2100-01-01T00:00:00Z" };
+  assert.equal(tableauDeBord(db, ADMIN, P).chiffreAffairesCentimes, 0);
+  assert.throws(() => S.annulerVente(db, ADMIN, { venteId: v.id, motif: "x" }), { code: "DEJA_ANNULEE" });
+  assert.equal(compter(db, "journal_audit") >= 1, true);
+});
+
+test("annulation : vente à crédit ayant reçu de l'argent refusée, crédit sans acompte accepté", () => {
+  const { db, produitId } = basePrete();
+  const avecAcompte = S.enregistrerVente(db, CAISSIER, { id: nouvelId(), clientId: "cli-1", lignes: [{ produitId, quantiteMilli: 1000 }],
+    paiements: [{ mode: "CASH", devise: "HTG", montantCentimes: 1000 }] }).vente;
+  assert.throws(() => S.annulerVente(db, ADMIN, { venteId: avecAcompte.id, motif: "x" }), { code: "CREDIT_AVEC_VERSEMENTS" });
+  const sansAcompte = S.enregistrerVente(db, CAISSIER, { id: nouvelId(), clientId: "cli-1", lignes: [{ produitId, quantiteMilli: 1000 }], paiements: [] }).vente;
+  assert.equal(S.annulerVente(db, ADMIN, { venteId: sansAcompte.id, motif: "Client a renoncé" }).vente.statut, "ANNULEE");
+  assert.throws(() => S.enregistrerPaiementCredit(db, CAISSIER, { id: nouvelId(), venteId: sansAcompte.id, montantCentimes: 100 }), { code: "VENTE_ANNULEE" });
+});

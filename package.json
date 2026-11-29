@@ -6,7 +6,7 @@
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder --win nsis portable",
-    "test": "node --test electron/db/tests/vente.test.js"
+    "test": "node --test \"electron/db/tests/*.test.js\""
   },
   "devDependencies": {
     "electron": "^44.3.0",
@@ -30,5 +30,8 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true
     }
+  },
+  "dependencies": {
+    "chart.js": "4.4.7"
   }
 }

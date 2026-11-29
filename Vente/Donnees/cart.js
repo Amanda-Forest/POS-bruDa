@@ -2231,50 +2231,67 @@ export function meteStatistik() {
 
 
     // ==============================================
+    // RABAIS
+    // ==============================================
+
+    const typeRabe =
+        getTypeRabe();
+
+    let valeRabe = 0;
+
+    // Déclaré ici : il est renvoyé à la fin de la fonction.
+    let tauxRabe = 0;
+
+    if (
+        typeRabe === "CLIENT_SPECIAL"
+    ) {
+
+        valeRabe =
+            Math.min(
+                getMontantRabe(),
+                Math.max(0, sousTotal)
+            );
+
+    } else {
+
+        tauxRabe =
+            getTauxRabe();
+
+        valeRabe =
+            rabeSurTotal(
+                sousTotal,
+                tauxRabe
+            );
+
+    }
+
+    // Arrondi au centime, comme dans la base locale.
+    valeRabe =
+        Math.round(valeRabe * 100) / 100;
+
+
+    // ==============================================
     // TAXE
+    // Règle validée : la taxe se calcule APRÈS la remise,
+    // en centimes entiers (même calcul que la base locale).
     // ==============================================
 
     const tauxTaks =
         getTauxTaks();
 
+    const baseTaksCentimes =
+        Math.max(
+            Math.round(sousTotal * 100) - Math.round(valeRabe * 100),
+            0
+        );
+
+    const tauxTaksBp =
+        Math.round(tauxTaks * 100);
 
     const valeTaks =
-        taks(
-            sousTotal,
-            tauxTaks
-        );
-
-
-    // ==============================================
-    // RABAIS
-    // ==============================================
-
-  const typeRabe =
-    getTypeRabe();
-
-let valeRabe = 0;
-
-if (
-    typeRabe === "CLIENT_SPECIAL"
-) {
-
-    valeRabe =
-        Math.min(
-            getMontantRabe(),
-            Math.max(0, sousTotal)
-        );
-
-} else {
-
-    const tauxRabe =
-        getTauxRabe();
-
-    valeRabe =
-        rabeSurTotal(
-            sousTotal,
-            tauxRabe
-        );
-}
+        Math.floor(
+            (2 * baseTaksCentimes * tauxTaksBp + 10000) / 20000
+        ) / 100;
 
 
     // ==============================================

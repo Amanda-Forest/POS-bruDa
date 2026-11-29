@@ -6,6 +6,20 @@ import {
     getTransactionById
 } from "../Donnees/Storage.js";
 
+import {
+    apiDisponible,
+    appeler,
+    versCentimes
+} from "../Donnees/posApi.js";
+
+import { notify } from "../controllers/Notifications.js";
+
+import {
+    chargerTransactionsBase,
+    transactionsCourantes,
+    historiqueCredit
+} from "../Donnees/ventesBase.js";
+
 // ============================================================
 // MODULE ENPRIMRI KREDI
 // ============================================================
@@ -151,6 +165,11 @@ export function initialiserDet() {
 
     afficherDettes();
 
+    // Puis les chiffres de la base (source de vérité).
+    chargerTransactionsBase()
+        .then(() => afficherDettes())
+        .catch(erreur => console.warn("⚠️ Dèt (base) :", erreur.message));
+
 
     // ----------------------------------------------------------
     // BOUTON CONFIRME PAIEMENT
@@ -184,7 +203,7 @@ function afficherDettes() {
 
 
     let credits =
-        getTransactions().filter(
+        transactionsCourantes().filter(
             transaction => {
 
                 const statut =
@@ -466,7 +485,7 @@ function initialiserBoutonsPayer() {
 function ouvrirPaiement(transactionId) {
 
     transactionSelectionnee =
-        getTransactions().find(
+        transactionsCourantes().find(
             transaction =>
                 normaliserId(
                     transaction.id
@@ -574,7 +593,7 @@ function initialiserConfirmerPaiement() {
 
 
     bouton.onclick =
-        function () {
+        async function () {
 
             if (!transactionSelectionnee) {
 
@@ -606,6 +625,67 @@ function initialiserConfirmerPaiement() {
             }
 
 
+            // ----------------------------------------
+            // BASE LOCALE D'ABORD (source de vérité)
+            // Le reste dû reste en crédit jusqu'au solde.
+            // ----------------------------------------
+
+            const venteId =
+                getTransactionById(
+                    transactionSelectionnee.id
+                )?.venteId;
+
+            if (
+                apiDisponible()
+                &&
+                venteId
+            ) {
+
+                if (bouton.disabled) {
+                    return;
+                }
+
+                bouton.disabled = true;
+
+                try {
+
+                    await appeler(
+                        "enregistrerPaiementCredit",
+                        {
+                            id:
+                                crypto.randomUUID(),
+                            venteId,
+                            mode:
+                                "CASH",
+                            devise:
+                                "HTG",
+                            montantCentimes:
+                                versCentimes(montant)
+                        }
+                    );
+
+                } catch (erreur) {
+
+                    console.error(
+                        "❌ PAIEMENT REFUSÉ PAR LA BASE :",
+                        erreur
+                    );
+
+                    notify.error(
+                        erreur.message
+                    );
+
+                    return;
+
+                } finally {
+
+                    bouton.disabled = false;
+
+                }
+
+            }
+
+
             const resultat =
                 enregistrerPaiementKredi(
                     transactionSelectionnee.id,
@@ -633,6 +713,10 @@ function initialiserConfirmerPaiement() {
 
 
             afficherDettes();
+
+            chargerTransactionsBase()
+                .then(() => afficherDettes())
+                .catch(erreur => console.warn("⚠️ Dèt (base) :", erreur.message));
 
         };
 
@@ -701,7 +785,7 @@ function initialiserBoutonImprimerHistorique() {
 
     document.addEventListener(
         "click",
-        function (event) {
+        async function (event) {
 
             const bouton =
                 event.target.closest(
@@ -762,7 +846,12 @@ function initialiserBoutonImprimerHistorique() {
                 );
 
 
+            // Montants de la base si disponibles.
             const transaction =
+                transactionsCourantes().find(
+                    t => normaliserId(t.id) === id
+                )
+                ||
                 getTransactionById(id);
 
 
@@ -782,10 +871,31 @@ function initialiserBoutonImprimerHistorique() {
             // 3. REKIPERE TOUT PEMAN YO
             // ==================================================
 
-            const paiements =
+            let paiements =
                 getPaiementsByTransaction(
                     transaction.id
                 );
+
+            if (
+                apiDisponible()
+                &&
+                transaction.venteId
+            ) {
+
+                try {
+
+                    paiements =
+                        await historiqueCredit(
+                            transaction.venteId
+                        );
+
+                } catch (erreur) {
+
+                    console.warn("⚠️ Impression (base) :", erreur.message);
+
+                }
+
+            }
 
 
             console.log(
@@ -843,7 +953,7 @@ function initialiserBoutonImprimerHistorique() {
 // OUVRIR HISTORIQUE
 // ============================================================
 
-function ouvrirHistorique(
+async function ouvrirHistorique(
     transactionId
 ) {
 
@@ -852,7 +962,7 @@ function ouvrirHistorique(
     // ----------------------------------------------------------
 
     const transaction =
-        getTransactions().find(
+        transactionsCourantes().find(
             item =>
                 normaliserId(
                     item.id
@@ -894,10 +1004,32 @@ function ouvrirHistorique(
     // REKIPERE PAIEMENTS
     // ----------------------------------------------------------
 
-    const paiements =
+    // Base d'abord (paiements et retours qui ont baissé la dette).
+    let paiements =
         getPaiementsByTransaction(
             transaction.id
         );
+
+    if (
+        apiDisponible()
+        &&
+        transaction.venteId
+    ) {
+
+        try {
+
+            paiements =
+                await historiqueCredit(
+                    transaction.venteId
+                );
+
+        } catch (erreur) {
+
+            console.warn("⚠️ Historique (base) :", erreur.message);
+
+        }
+
+    }
 
 
     // ----------------------------------------------------------
@@ -1063,6 +1195,13 @@ function ouvrirHistorique(
                             ${formatMontant(
                                 paiement.montant
                             )}
+                            ${
+                                paiement.type === "RETOUR"
+                                    ? '<span class="badge bg-warning text-dark ms-1">retour</span>'
+                                    : paiement.type === "REPRISE"
+                                        ? '<span class="badge bg-secondary ms-1">avant mise à jour</span>'
+                                        : ""
+                            }
                         </td>
 
                         <td>

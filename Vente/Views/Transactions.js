@@ -19,6 +19,20 @@ import {
     notify
 } from "../controllers/Notifications.js";
 
+import {
+    apiDisponible,
+    appeler
+} from "../Donnees/posApi.js";
+
+import {
+    ouvrirModalRetour
+} from "./RetourVente.js";
+
+import {
+    chargerTransactionsBase,
+    transactionsCourantes
+} from "../Donnees/ventesBase.js";
+
 
 // ========================================
 // FORMAT MONTANT
@@ -390,7 +404,7 @@ function ouvrirModalVoidTransaction(
 // CONFIRMER VOID
 // ======================================================
 
-function confirmerVoidTransaction() {
+async function confirmerVoidTransaction() {
 
     // --------------------------------------------------
     // VERIFIER ADMIN
@@ -475,6 +489,49 @@ function confirmerVoidTransaction() {
 
     }
 
+
+    // --------------------------------------------------
+    // BASE LOCALE D'ABORD (source de vérité)
+    // Si la base refuse, rien n'est modifié.
+    // --------------------------------------------------
+
+    const venteId =
+        getTransactions().find(
+            t => String(t.id) === String(transactionId)
+        )?.venteId;
+
+    if (
+        apiDisponible()
+        &&
+        venteId
+    ) {
+
+        try {
+
+            await appeler(
+                "annulerVente",
+                {
+                    venteId,
+                    motif: raison
+                }
+            );
+
+        } catch (erreur) {
+
+            console.error(
+                "❌ ANNULATION REFUSÉE PAR LA BASE :",
+                erreur
+            );
+
+            notify.error(
+                erreur.message
+            );
+
+            return;
+
+        }
+
+    }
 
     // --------------------------------------------------
     // EXECUTER VOID
@@ -1105,6 +1162,36 @@ export function initialiserTransactions() {
 
 
 // ========================================
+// LISTE DEPUIS LA BASE (voir Donnees/ventesBase.js)
+// ========================================
+
+let listeDepuisBase = null;
+let signatureBase = "";
+let rafraichissementEnCours = false;
+
+async function rafraichirDepuisBase(recherche) {
+    if (rafraichissementEnCours) return;
+    rafraichissementEnCours = true;
+    try {
+        const lignes = await chargerTransactionsBase();
+        const signature = JSON.stringify(lignes.map(l => [l.id, l.statut, l.total, l.montantPaye, l.resteAPayer, l.retoursMontant]));
+        listeDepuisBase = lignes;
+        if (signature !== signatureBase) {
+            signatureBase = signature;
+            rafraichissementEnCours = false;
+            afficherTransactions(recherche);
+            const table = document.querySelector("#tableTransactions");
+            if (table) table.dataset.source = "base";
+        }
+    } catch (erreur) {
+        console.warn("⚠️ Transactions (base) :", erreur.message);
+    } finally {
+        rafraichissementEnCours = false;
+    }
+}
+
+
+// ========================================
 // AFFICHER TRANSACTIONS
 // ========================================
 
@@ -1131,8 +1218,15 @@ function afficherTransactions(
     }
 
 
+    // Base locale (source de vérité) si disponible ; sinon ancien stockage.
     let liste =
+        listeDepuisBase
+        ??
         getTransactions();
+
+    if (apiDisponible()) {
+        rafraichirDepuisBase(recherche);
+    }
 
 
     // ====================================
@@ -1305,6 +1399,15 @@ function afficherTransactions(
         estAdministrateur();
 
 
+    // Retour d'articles : administrateur ou gestionnaire, ventes présentes dans la base.
+    const peutFaireRetour =
+        apiDisponible()
+        &&
+        ["administrateur", "gestionnaire"].includes(
+            getUtilisateurConnecte()?.role
+        );
+
+
     // ====================================
     // AFFICHAGE
     // ====================================
@@ -1418,6 +1521,33 @@ function afficherTransactions(
 
                         </button>
 
+                    `;
+
+                }
+
+
+                // --------------------------------
+                // BOUTON RETOUR (admin / gestionnaire)
+                // --------------------------------
+
+                if (
+                    peutFaireRetour
+                    &&
+                    !estVoid
+                    &&
+                    transaction.venteId
+                ) {
+
+                    actions += `
+                        <button
+                            type="button"
+                            class="btn btn-warning btn-sm ms-1"
+                            data-action="retour-transaction"
+                            data-id="${transaction.id}"
+                            title="Retour d'articles"
+                        >
+                            RETOUR
+                        </button>
                     `;
 
                 }
@@ -1741,11 +1871,31 @@ function initialiserActionsTransactions() {
 
             if (
                 action ===
+                "retour-transaction"
+            ) {
+
+                const transaction =
+                    transactionsCourantes().find(
+                        item => String(item.id).trim() === String(id).trim()
+                    );
+
+                ouvrirModalRetour(
+                    transaction,
+                    () => afficherTransactions()
+                );
+
+                return;
+
+            }
+
+
+            if (
+                action ===
                 "void-transaction"
             ) {
 
                 const transactions =
-                    getTransactions();
+                    transactionsCourantes();
 
 
                 const transaction =
@@ -1828,8 +1978,9 @@ function afficherDetailsTransaction(
     id
 ) {
 
+    // Montants et statut de la base ; articles de l'ancienne transaction.
     const transactions =
-        getTransactions();
+        transactionsCourantes();
 
 
     const transaction =
