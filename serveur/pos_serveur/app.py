@@ -55,6 +55,11 @@ def creer_gestionnaire(etat: Etat):
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Referrer-Policy", "no-referrer")
+            if type_contenu.startswith("text/html"):
+                self.send_header("Content-Security-Policy",
+                                 "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+                                 "img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+                self.send_header("X-Frame-Options", "DENY")
             if compresser:
                 self.send_header("Content-Encoding", "gzip")
             self.end_headers()

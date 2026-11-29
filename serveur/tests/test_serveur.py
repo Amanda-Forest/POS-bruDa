@@ -202,6 +202,14 @@ class TestHttp(unittest.TestCase):
         statut, _ = self.appel("/api/sync/stock", jeton=session)   # une session web n'est pas une caisse
         self.assertEqual(statut, 401)
 
+    def test_page_du_tableau_de_bord_servie_avec_protections(self):
+        with urllib.request.urlopen(self.url + "/", timeout=10) as r:
+            page = r.read().decode()
+            self.assertIn("text/html", r.headers["Content-Type"])
+            self.assertIn("frame-ancestors 'none'", r.headers["Content-Security-Policy"])
+        self.assertIn("Tableau de bord", page)
+        self.assertNotIn("innerHTML", page)   # textes des caisses insérés sans HTML
+
     def test_refus_sans_jeton_de_caisse_et_blocage_apres_5_echecs(self):
         statut, r = self.appel("/api/sync/envoyer", {"evenements": []}, "faux")
         self.assertEqual((statut, r["erreur"]["code"]), (401, "CAISSE_INCONNUE"))

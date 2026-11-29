@@ -22,6 +22,13 @@ python -m pos_serveur demarrer --port 8080
 `--hote 0.0.0.0` pour accepter d'autres ordinateurs. En ligne, placer le serveur derrière HTTPS
 (par exemple Caddy ou nginx) : ne jamais exposer le port 8080 directement sur internet.
 
+## Tableau de bord en ligne
+
+Ouvrir l'adresse du serveur dans un navigateur (téléphone ou ordinateur), se connecter avec le compte
+créé par `creer-admin`. Ventes et bénéfice du jour et du mois, crédit à encaisser, meilleurs produits,
+stock à surveiller, dernier envoi de chaque caisse. Actualisation chaque minute, page légère (aucun
+fichier externe) pour un internet lent.
+
 ## API
 
 | Méthode | Adresse | Accès |
