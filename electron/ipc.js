@@ -116,6 +116,8 @@ function creerApi(db) {
         magasinCode: c.magasin_code, caisseCode: c.caisse_code,
         taxeBp: Number(c.taxe_bp), tauxUsdHtgCentimes: c.taux_usd_htg_centimes ? Number(c.taux_usd_htg_centimes) : null,
         nomEntreprise: c.nom_entreprise || "",
+        // Date de mise en service de la base : l'historique antérieur est resté dans l'ancienne version.
+        miseEnService: c.import_local_fait || null,
       };
     },
 
@@ -158,6 +160,18 @@ function creerApi(db) {
 
     tableauDeBord(periodes) {
       return rapports.tableauDeBord(db, connecte(), periodes || {});
+    },
+
+    etatStock() {
+      return rapports.etatStock(db, connecte());
+    },
+
+    mouvementsStock(options) {
+      return rapports.mouvementsStock(db, connecte(), options || {});
+    },
+
+    listerVentes(options) {
+      return rapports.listerVentes(db, connecte(), options || {});
     },
 
     ventesParTranche(tranches) {
@@ -234,5 +248,6 @@ module.exports = { creerApi, METHODES: [
   "enregistrerProduitInventaire", "desactiverProduit", "etatSynchro",
   "reinitialiserMotDePasse", "changerRole", "desactiverCompte",
   "enregistrerPaiementCredit", "soldeClient", "listerClients", "tableauDeBord", "ventesParTranche", "annulerVente",
-  "apercuRetour", "enregistrerRetour",
+  "apercuRetour", "enregistrerRetour", "listerVentes",
+  "etatStock", "mouvementsStock",
 ] };

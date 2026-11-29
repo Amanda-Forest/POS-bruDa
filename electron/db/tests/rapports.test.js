@@ -56,3 +56,32 @@ test("graphique : total des ventes par tranche, ventes hors tranche ignorées", 
   assert.throws(() => ventesParTranche(db, CAISSIER, [{ debut: "2000-01-01T00:00:00Z", fin: "2000-02-01T00:00:00Z" }]), { code: "PERMISSION_REFUSEE" });
   assert.throws(() => ventesParTranche(db, ADMIN, []), { code: "TRANCHES_INVALIDES" });
 });
+
+test("liste des ventes : plus récentes d'abord, recherche par client, retours et annulations visibles", () => {
+  const { listerVentes } = require("../rapportsService");
+  const { db, produitId } = basePrete();
+  const a = S.enregistrerVente(db, CAISSIER, { id: nouvelId(), lignes: [{ produitId, quantiteMilli: 1000 }],
+    paiements: [{ mode: "CASH", devise: "HTG", montantCentimes: 5000 }] }).vente;
+  const b = S.enregistrerVente(db, CAISSIER, { id: nouvelId(), clientId: "cli-1", lignes: [{ produitId, quantiteMilli: 1000 }], paiements: [] }).vente;
+  S.annulerVente(db, ADMIN, { venteId: a.id, motif: "Erreur" });
+  const l = listerVentes(db, CAISSIER, {});
+  assert.equal(l.length, 2);
+  assert.ok(l[0].cree_le >= l[1].cree_le);
+  assert.equal(l.find((v) => v.id === a.id).statut, "ANNULEE");
+  assert.equal(l.find((v) => v.id === b.id).client_nom, "Jean Pierre");
+  assert.deepEqual(listerVentes(db, CAISSIER, { recherche: "Jean" }).map((v) => v.id), [b.id]);
+  assert.deepEqual(listerVentes(db, CAISSIER, { recherche: "3700" }).map((v) => v.id), [b.id]);
+});
+
+test("rapports de stock : état valorisé et journal des mouvements filtrable", () => {
+  const { etatStock, mouvementsStock } = require("../rapportsService");
+  const { db, produitId } = basePrete(); // 10 savons au coût 20,00, prix 33,33
+  S.enregistrerVente(db, CAISSIER, { id: nouvelId(), lignes: [{ produitId, quantiteMilli: 3000 }],
+    paiements: [{ mode: "CASH", devise: "HTG", montantCentimes: 11000 }] });
+  const e = etatStock(db, ADMIN);
+  assert.deepEqual(e.map((p) => [p.nom, p.quantite_milli, p.valeur_cout_centimes, p.valeur_vente_centimes]), [["Savon", 7000, 14000, 23331]]);
+  const m = mouvementsStock(db, ADMIN, {});
+  assert.deepEqual(m.map((x) => [x.type, x.quantite_milli, x.stock_avant_milli, x.stock_apres_milli]), [["VENTE", -3000, 10000, 7000], ["ENTREE", 10000, 0, 10000]]);
+  assert.deepEqual(mouvementsStock(db, ADMIN, { types: ["ENTREE"] }).map((x) => x.type), ["ENTREE"]);
+  assert.throws(() => etatStock(db, CAISSIER), { code: "PERMISSION_REFUSEE" });
+});

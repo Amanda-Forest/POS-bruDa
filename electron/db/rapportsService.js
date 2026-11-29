@@ -124,3 +124,61 @@ function ventesParTranche(db, acteur, tranches) {
 }
 
 module.exports = { tableauDeBord, ventesParTranche };
+
+// Liste des ventes les plus récentes (écran Transactions). Montants et statuts viennent de la base.
+function listerVentes(db, acteur, { recherche = "", limite = 500, decalage = 0 } = {}) {
+  if (!acteur || !acteur.id) throw new ErreurMetier("NON_CONNECTE", "Veuillez vous connecter.");
+  const motif = `%${String(recherche).trim()}%`;
+  return db.prepare(
+    `SELECT v.id, v.numero, v.cree_le, v.statut, v.statut_paiement, v.origine, v.total_centimes, v.paye_centimes,
+            v.reste_du_centimes, v.taxe_centimes, v.remise_centimes, v.annulee_le, v.motif_annulation, v.vendeur_id,
+            c.nom AS client_nom, c.telephone AS client_telephone,
+            (SELECT COALESCE(SUM(r.valeur_centimes),0) FROM retours r WHERE r.vente_id = v.id) AS retours_centimes,
+            (SELECT COALESCE(SUM(r.rembourse_centimes),0) FROM retours r WHERE r.vente_id = v.id) AS rembourse_centimes
+     FROM ventes v LEFT JOIN clients c ON c.id = v.client_id
+     WHERE (? = '%%' OR v.numero LIKE ? OR c.nom LIKE ? OR c.telephone LIKE ?)
+     ORDER BY v.cree_le DESC LIMIT ? OFFSET ?`
+  ).all(motif, motif, motif, motif, Math.min(Math.max(Number(limite) || 500, 1), 2000), Math.max(Number(decalage) || 0, 0))
+    .map((r) => ({ ...r }));
+}
+
+module.exports.listerVentes = listerVentes;
+
+function exigerRapports(acteur) {
+  if (!acteur || !ROLES_RAPPORTS.has(acteur.role)) {
+    throw new ErreurMetier("PERMISSION_REFUSEE", "Les rapports sont réservés à l'administrateur et au gestionnaire.");
+  }
+}
+
+// Stock actuel par produit, avec sa valeur au coût moyen pondéré et au prix de vente.
+function etatStock(db, acteur) {
+  exigerRapports(acteur);
+  const magasin = lireConfig(db).magasin_id;
+  return db.prepare(
+    `SELECT p.id, p.reference, p.nom, p.prix_vente_centimes, p.seuil_alerte_milli,
+            COALESCE(s.quantite_milli, 0) AS quantite_milli,
+            COALESCE(s.cout_moyen_centimes, p.cout_achat_centimes) AS cout_moyen_centimes
+     FROM produits p LEFT JOIN stock s ON s.produit_id = p.id AND s.magasin_id = ?
+     WHERE p.actif = 1 ORDER BY p.nom`
+  ).all(magasin).map((r) => ({
+    ...r,
+    valeur_cout_centimes: Math.round(Math.max(r.quantite_milli, 0) * r.cout_moyen_centimes / 1000),
+    valeur_vente_centimes: Math.round(Math.max(r.quantite_milli, 0) * r.prix_vente_centimes / 1000),
+  }));
+}
+
+// Journal des mouvements de stock (le plus récent d'abord). types : ex. ["ENTREE"].
+function mouvementsStock(db, acteur, { types = null, limite = 500 } = {}) {
+  exigerRapports(acteur);
+  const filtre = Array.isArray(types) && types.length ? `AND m.type IN (${types.map(() => "?").join(",")})` : "";
+  return db.prepare(
+    `SELECT m.id, m.type, m.quantite_milli, m.stock_apres_milli, m.stock_apres_milli - m.quantite_milli AS stock_avant_milli,
+            m.cout_unitaire_centimes, m.motif, m.cree_le, m.operation_id, p.reference, p.nom
+     FROM mouvements_stock m JOIN produits p ON p.id = m.produit_id
+     WHERE 1 = 1 ${filtre}
+     ORDER BY m.cree_le DESC, m.rowid DESC LIMIT ?`
+  ).all(...(filtre ? types : []), Math.min(Math.max(Number(limite) || 500, 1), 5000)).map((r) => ({ ...r }));
+}
+
+module.exports.etatStock = etatStock;
+module.exports.mouvementsStock = mouvementsStock;

@@ -60,6 +60,11 @@ import {
     initialiserRapoStock
 } from "../Views/RapoStock.js";
 
+import {
+    remplirRapoDepuisBase,
+    remplirRapoStockDepuisBase
+} from "../Views/RapportsBase.js";
+
 
 import {
     transactions,
@@ -527,6 +532,8 @@ if (page === "tableauDeBord") {
         pageElement.innerHTML =
             rapo();
 
+        remplirRapoDepuisBase();
+
 
         return;
 
@@ -544,6 +551,8 @@ if (page === "tableauDeBord") {
 
 
         initialiserRapoStock();
+
+        remplirRapoStockDepuisBase();
 
 
         return;

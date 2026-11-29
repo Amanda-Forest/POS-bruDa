@@ -1157,6 +1157,82 @@ export function initialiserTransactions() {
 
 
 // ========================================
+// LISTE DEPUIS LA BASE
+// Montants, statuts et clients viennent de la base. L'ancienne
+// transaction correspondante garde son identifiant pour les actions
+// (VOIR, VOID, RETOUR). Les anciennes ventes annulées, qui ne sont pas
+// dans la base, restent affichées pour l'historique.
+// ========================================
+
+let listeDepuisBase = null;
+let signatureBase = "";
+let rafraichissementEnCours = false;
+
+function venteVersLigne(v, ancienne) {
+    const statut =
+        v.statut === "ANNULEE"
+            ? "VOID"
+            : v.reste_du_centimes > 0
+                ? "KREDI"
+                : (ancienne?.statut && ancienne.statut !== "VOID" && ancienne.statut !== "KREDI" ? ancienne.statut : "PAYEE");
+    return {
+        ...(ancienne || {}),
+        id: ancienne?.id ?? v.id,
+        venteId: v.id,
+        numero: ancienne?.numero || v.numero,
+        numeroBase: v.numero,
+        date: v.cree_le,
+        statut,
+        total: v.total_centimes / 100,
+        montantPaye: v.paye_centimes / 100,
+        resteAPayer: v.reste_du_centimes / 100,
+        retoursMontant: v.retours_centimes / 100,
+        client: v.client_nom ? { ...(ancienne?.client || {}), nom: v.client_nom, telephone: v.client_telephone } : ancienne?.client,
+        voidDate: v.annulee_le || ancienne?.voidDate,
+        voidRaison: v.motif_annulation || ancienne?.voidRaison
+    };
+}
+
+async function rafraichirDepuisBase(recherche) {
+    if (rafraichissementEnCours) return;
+    rafraichissementEnCours = true;
+    try {
+        const ventes = await appeler("listerVentes", { limite: 2000 });
+        const anciennes = getTransactions();
+        const parVente = new Map();
+        for (const t of Array.isArray(anciennes) ? anciennes : []) {
+            parVente.set(String(t.venteId || t.id), t);
+        }
+        const vues = new Set();
+        const lignes = ventes.map(v => {
+            const ancienne = parVente.get(String(v.id));
+            if (ancienne) vues.add(ancienne);
+            return venteVersLigne(v, ancienne);
+        });
+        // Anciennes transactions absentes de la base (ventes annulées avant la mise à jour).
+        for (const t of Array.isArray(anciennes) ? anciennes : []) {
+            if (!vues.has(t) && !t.venteId) lignes.push(t);
+        }
+        // Ordre d'affichage attendu par l'écran : du plus ancien au plus récent (il inverse ensuite).
+        lignes.sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
+        const signature = JSON.stringify(lignes.map(l => [l.id, l.statut, l.total, l.montantPaye, l.resteAPayer, l.retoursMontant]));
+        listeDepuisBase = lignes;
+        if (signature !== signatureBase) {
+            signatureBase = signature;
+            rafraichissementEnCours = false;
+            afficherTransactions(recherche);
+            const table = document.querySelector("#tableTransactions");
+            if (table) table.dataset.source = "base";
+        }
+    } catch (erreur) {
+        console.warn("⚠️ Transactions (base) :", erreur.message);
+    } finally {
+        rafraichissementEnCours = false;
+    }
+}
+
+
+// ========================================
 // AFFICHER TRANSACTIONS
 // ========================================
 
@@ -1183,8 +1259,15 @@ function afficherTransactions(
     }
 
 
+    // Base locale (source de vérité) si disponible ; sinon ancien stockage.
     let liste =
+        listeDepuisBase
+        ??
         getTransactions();
+
+    if (apiDisponible()) {
+        rafraichirDepuisBase(recherche);
+    }
 
 
     // ====================================

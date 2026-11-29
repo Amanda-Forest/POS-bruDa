@@ -62,6 +62,7 @@ Dernière mise à jour : 28/11/2026
 - Graphique (28/11) : Chart.js installé localement (fonctionne hors ligne ; `npm install` nécessaire après mise à jour) ; montants par tranche lus dans la base (`ventesParTranche`).
 - Annulation (28/11) : `annulerVente` (admin, motif obligatoire, stock rendu par mouvement RETOUR, vente gardée avec date/auteur/motif, migration v5). Crédit ayant reçu de l'argent : refusé (même règle que l'ancienne version). Écran Transactions branché sur la base d'abord. 44 tests OK + vérifié dans Electron.
 - Retours (28/11) : partiels ou complets, admin/gestionnaire, motif obligatoire (tables `retours`, `lignes_retour`, migration v6). Valeur = part du total (remise et taxe au prorata, dernier retour prend le reste exact). Sur un crédit, la valeur réduit d'abord la dette ; le remboursement est plafonné à l'argent versé et peut être partiel (politique). Stock rendu au coût figé. Tableau de bord et graphique nets des retours (à la date du retour). Annulation refusée après un retour. Bouton RETOUR sur l'écran Transactions. 48 tests OK + vérifié dans Electron.
+- Écrans lus dans la base (29/11) : liste des transactions (`listerVentes`, montants/statuts/clients de la base ; anciennes ventes VOID non reprises restent affichées), Rapo (entrées de stock) et Rapo stock (état valorisé, historique, totaux) via `etatStock`/`mouvementsStock` ; l'historique de stock antérieur à la mise en service est lu dans l'ancien stockage et marqué « ancienne version ». 50 tests OK + vérifié dans Electron.
 - Corrigé dans la PR : `tauxRabe is not defined` dans `meteStatistik` (cassait le bouton PEYE sur `main`), `showSoftMessage` non définie.
 
 ## Problèmes connus
@@ -73,5 +74,5 @@ Dernière mise à jour : 28/11/2026
 
 ## Prochaine étape
 1. Tester la PR #1 sur le PC Windows, puis la fusionner.
-2. Migrer l'activité, les rapports (Rapo, RapoStock) et la liste des transactions vers la base ; puis retirer l'écriture localStorage.
+2. Écrans encore sur l'ancien stockage : journal d'activité du tableau de bord, détail « VOIR » d'une transaction, écran Dèt (liste), EtatCompte. Puis retirer l'écriture localStorage.
 4. Serveur Python + synchronisation.

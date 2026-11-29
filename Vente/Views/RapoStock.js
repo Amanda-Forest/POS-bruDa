@@ -2,6 +2,10 @@ import {
     getProducts
 } from "../Donnees/Storage.js";
 
+import {
+    remplirRapoStockDepuisBase
+} from "./RapportsBase.js";
+
 
 import {
     getStockMovements
@@ -489,6 +493,8 @@ export function initialiserRapoStock() {
                 afficherHistoriqueStock();
 
                 afficherStatistiques();
+
+                remplirRapoStockDepuisBase();
 
             }
         );
