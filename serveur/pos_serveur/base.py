@@ -494,10 +494,13 @@ def tableau_de_bord(db, periodes):
 def stock_pour_caisse(db, caisse, magasin_id=None):
     """Ce que le serveur sait du stock, pour que chaque caisse affiche le stock de tout le magasin.
     La caisse y ajoute ses propres mouvements pas encore envoyés."""
-    magasin = magasin_id or caisse.get("magasin_id")
+    magasin = magasin_id or caisse.get("magasin_id") or (db.execute(
+        "SELECT magasin_id FROM caisses WHERE magasin_id IS NOT NULL ORDER BY cree_le LIMIT 1").fetchone() or [None])[0]
     filtre, params = ("WHERE s.magasin_id = ?", (magasin,)) if magasin else ("", ())
     lignes = db.execute(
         f"""SELECT s.magasin_id, s.produit_id, s.quantite_milli, s.modifie_le FROM stock s {filtre}
             ORDER BY s.produit_id""", params).fetchall()
     dernier = db.execute("SELECT MAX(recu_le) FROM evenements").fetchone()[0]
-    return {"stock": [dict(r) for r in lignes], "dernierEvenementRecu": dernier, "genereLe": maintenant()}
+    produits = db.execute("SELECT * FROM produits ORDER BY id").fetchall()
+    return {"magasinId": magasin, "stock": [dict(r) for r in lignes], "produits": [dict(r) for r in produits],
+            "dernierEvenementRecu": dernier, "genereLe": maintenant()}

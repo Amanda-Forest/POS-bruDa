@@ -85,6 +85,8 @@ function creerProduit(db, utilisateur, p) {
   ).run(id, p.reference, p.nom, p.unite || "u", entier(p.prixVenteCentimes, "prixVenteCentimes"),
         entier(p.coutAchatCentimes ?? 0, "coutAchatCentimes"), entier(p.seuilAlerteMilli ?? 0, "seuilAlerteMilli"),
         maintenant());
+  // Le serveur doit connaître le produit (catalogue commun à toutes les caisses).
+  ajouterOutbox(db, "PRODUIT", id, { ...db.prepare("SELECT * FROM produits WHERE id = ?").get(id) }, maintenant());
   return id;
 }
 
