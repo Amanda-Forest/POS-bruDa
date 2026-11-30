@@ -292,6 +292,7 @@ export function rapo() {
                 <div>
 
                     <span
+                        id="compteurAjoutStock"
                         class="badge bg-success fs-6"
                     >
 

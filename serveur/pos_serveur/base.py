@@ -500,6 +500,8 @@ def stock_pour_caisse(db, caisse, magasin_id=None):
     lignes = db.execute(
         f"""SELECT s.magasin_id, s.produit_id, s.quantite_milli, s.modifie_le FROM stock s {filtre}
             ORDER BY s.produit_id""", params).fetchall()
+    # Une caisse qui n'a rien à envoyer est quand même en ligne : on note son dernier contact.
+    db.execute("UPDATE caisses SET derniere_synchro = ? WHERE id = ?", (maintenant(), caisse["id"]))
     dernier = db.execute("SELECT MAX(recu_le) FROM evenements").fetchone()[0]
     produits = db.execute("SELECT * FROM produits ORDER BY id").fetchall()
     return {"magasinId": magasin, "stock": [dict(r) for r in lignes], "produits": [dict(r) for r in produits],
