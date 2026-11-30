@@ -79,6 +79,6 @@ Dernière mise à jour : 28/11/2026
 - À la fin de l'implémentation complète : lui donner un guide pas à pas pour tester lui-même sur son PC Windows (installer, lancer, scénarios à essayer, quoi vérifier).
 
 ## Prochaine étape
-1. Tester la PR #1 sur le PC Windows, puis la fusionner.
+1. PR #1 et PR #2 testées sur le PC Windows le 30/11 (copie vide : aucune donnée de l'ancienne version sur ce PC). À fusionner avec l'accord de l'utilisateur.
 2. Tous les écrans affichent les chiffres de la base. Reste à retirer l'écriture dans l'ancien stockage (une fois la PR testée sur le PC).
 5. Hébergement en ligne (HTTPS) à choisir avec l'utilisateur.
