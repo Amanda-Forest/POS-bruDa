@@ -83,6 +83,11 @@ test("connexion : mauvais mot de passe et compte inconnu donnent la même erreur
 test("vente par l'API : vendeur = utilisateur connecté, jamais celui envoyé par l'interface", () => {
   const { db, api } = nouvelleApi();
   api.preparer(ANCIEN_LOCALSTORAGE);
+  // La reprise met chaque produit et son stock initial dans la file d'envoi (le serveur tient le stock).
+  const types = db.prepare("SELECT type, COUNT(*) n FROM sync_outbox GROUP BY type").all().map((x) => [x.type, x.n]);
+  const nbProduits = db.prepare("SELECT COUNT(*) n FROM produits").get().n;
+  assert.deepEqual(types.filter(([t]) => t !== "VENTE" && t !== "CLIENT"), [["PRODUIT", nbProduits], ["STOCK_INITIAL", nbProduits]]);
+  const enAttente = db.prepare("SELECT COUNT(*) n FROM sync_outbox WHERE envoye_le IS NULL").get().n;
   assert.equal(api.enregistrerVente({ id: nouvelId(), lignes: [] }).code, "NON_CONNECTE");
   const marie = api.connexion("marie", "1234").data; // mot de passe faible importé -> changement exigé
   assert.equal(api.enregistrerVente({ id: nouvelId(), lignes: [] }).code, "MDP_A_CHANGER");
@@ -96,7 +101,7 @@ test("vente par l'API : vendeur = utilisateur connecté, jamais celui envoyé pa
   assert.equal(r.data.vente.vendeur_id, marie.id);
   assert.equal(r.data.vente.total_centimes, 3666);
   assert.equal(db.prepare("SELECT quantite_milli FROM stock WHERE produit_id='p1'").get().quantite_milli, 9000);
-  assert.equal(api.etatSynchro().data.operationsEnAttente, 1);
+  assert.equal(api.etatSynchro().data.operationsEnAttente, enAttente + 1);
 });
 
 test("permissions par l'API : un caissier ne peut ni créer de compte, ni changer la configuration, ni faire d'entrée de stock", () => {

@@ -86,6 +86,8 @@ export async function remplirRapoDepuisBase() {
                     <td>${date(m.cree_le)}</td>
                 </tr>`).join("");
         tbody.dataset.source = "base";
+        const compteur = document.querySelector("#compteurAjoutStock");
+        if (compteur) compteur.textContent = `${entrees.length} Ajout Stock`;
         return true;
     } catch (erreur) {
         console.warn("⚠️ Rapo (base) :", erreur.message);

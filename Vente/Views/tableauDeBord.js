@@ -202,7 +202,7 @@ export function tableauDeBord() {
                         <div>
 
                             <div class="stat-title">
-                                BÉNÉFICE NET
+                                MARGE BRUTE
                             </div>
 
                             <div

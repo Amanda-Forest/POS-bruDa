@@ -11,6 +11,7 @@ const { importerDonneesLocales, importerClientsLocaux, importerVentesLocales } =
 const clients = require("./db/clientsService");
 const rapports = require("./db/rapportsService");
 const produits = require("./db/produitsService");
+const { creerSynchroniseur } = require("./db/synchro");
 
 const CLES_CONFIG_ADMIN = new Set(["taxe_bp", "taux_usd_htg_centimes", "magasin_code", "caisse_code", "nom_entreprise"]);
 
@@ -25,9 +26,10 @@ function initialiserConfig(db) {
   if (Object.keys(manquants).length) ecrireConfig(db, manquants);
 }
 
-function creerApi(db) {
+function creerApi(db, { fetchFn } = {}) {
   initialiserConfig(db);
   const session = { utilisateur: null };
+  const synchro = creerSynchroniseur(db, fetchFn ? { fetchFn } : {});
 
   function connecte({ autoriserChangementMdp = false } = {}) {
     if (!session.utilisateur) {
@@ -223,23 +225,55 @@ function creerApi(db) {
         `SELECT SUM(CASE WHEN envoye_le IS NULL THEN 1 ELSE 0 END) AS attente, MAX(envoye_le) AS dernier
          FROM sync_outbox`
       ).get();
-      return { operationsEnAttente: r.attente || 0, derniereSynchro: r.dernier || null };
+      const rejetees = db.prepare("SELECT COUNT(*) n FROM sync_outbox WHERE envoye_le IS NULL AND derniere_erreur IS NOT NULL").get().n;
+      return { operationsEnAttente: r.attente || 0, operationsRefusees: rejetees, derniereSynchro: r.dernier || null,
+        serveur: synchro.etat() };
+    },
+
+    // Adresse du serveur (en ligne ou ordinateur serveur du magasin) et jeton de cette caisse.
+    configurerServeur(valeurs) {
+      const u = adminRequis();
+      const r = synchro.configurer(valeurs || {});
+      comptes.journaliser(db, "SERVEUR_CONFIGURE", u.id, { url: r.url });
+      synchro.synchroniser().catch(() => {});
+      return synchro.etat();
+    },
+
+    // Asynchrone : renvoie une promesse (gérée par l'enveloppe).
+    synchroniserMaintenant() {
+      connecte();
+      return synchro.synchroniser();
+    },
+
+    // Stock du magasin tel que la caisse le connaît (stock du serveur + ventes pas encore envoyées).
+    stockPourCaisse() {
+      connecte();
+      return db.prepare(
+        `SELECT p.id, p.reference, p.nom, p.unite, p.prix_vente_centimes, p.cout_achat_centimes, p.seuil_alerte_milli,
+                COALESCE(s.quantite_milli, 0) AS quantite_milli
+         FROM produits p LEFT JOIN stock s ON s.produit_id = p.id AND s.magasin_id = ? WHERE p.actif = 1`
+      ).all(lireConfig(db).magasin_id).map((x) => ({ ...x }));
     },
   };
 
   // Enveloppe : jamais d'exception vers l'interface, toujours { ok, ... }.
   const sur = {};
   for (const [nom, fn] of Object.entries(api)) {
+    const echec = (e) => {
+      if (!e.code) console.error(`[ipc] ${nom}`, e);
+      return { ok: false, code: e.code || "ERREUR_INTERNE", message: e.code ? e.message : "Erreur interne, voir le journal." };
+    };
     sur[nom] = (...args) => {
       try {
-        return { ok: true, data: fn(...args) };
+        const data = fn(...args);
+        if (data && typeof data.then === "function") return data.then((d) => ({ ok: true, data: d }), echec);
+        return { ok: true, data };
       } catch (e) {
-        if (!e.code) console.error(`[ipc] ${nom}`, e);
-        return { ok: false, code: e.code || "ERREUR_INTERNE", message: e.code ? e.message : "Erreur interne, voir le journal." };
+        return echec(e);
       }
     };
   }
-  return { api: sur, session };
+  return { api: sur, session, synchro };
 }
 
 module.exports = { creerApi, METHODES: [
@@ -250,4 +284,5 @@ module.exports = { creerApi, METHODES: [
   "enregistrerPaiementCredit", "soldeClient", "listerClients", "tableauDeBord", "ventesParTranche", "annulerVente",
   "apercuRetour", "enregistrerRetour", "listerVentes",
   "etatStock", "mouvementsStock",
+  "configurerServeur", "synchroniserMaintenant", "stockPourCaisse",
 ] };

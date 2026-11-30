@@ -12,6 +12,7 @@ const METHODES = [
   "enregistrerPaiementCredit", "soldeClient", "listerClients", "tableauDeBord", "ventesParTranche", "annulerVente",
   "apercuRetour", "enregistrerRetour", "listerVentes",
   "etatStock", "mouvementsStock",
+  "configurerServeur", "synchroniserMaintenant", "stockPourCaisse",
 ];
 
 const posApi = {};

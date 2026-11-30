@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SOFT-VANN · Tableau de bord</title>
+<style>
+  :root { --fond:#f4f6f9; --carte:#fff; --texte:#1d2433; --doux:#667085; --bord:#e4e7ec;
+          --bleu:#1565c0; --vert:#16803c; --rouge:#c62828; --orange:#c25e00; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--fond); color:var(--texte); }
+  header { background:var(--bleu); color:#fff; padding:12px 16px; display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; flex:1; }
+  header button { background:rgba(255,255,255,.15); color:#fff; border:1px solid rgba(255,255,255,.4); border-radius:6px; padding:6px 10px; font-size:14px; cursor:pointer; }
+  main { max-width:1100px; margin:0 auto; padding:16px; }
+  .maj { color:var(--doux); font-size:13px; margin-bottom:12px; }
+  .grille { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin-bottom:16px; }
+  .tuile { background:var(--carte); border:1px solid var(--bord); border-radius:10px; padding:14px; }
+  .tuile .lib { font-size:13px; color:var(--doux); }
+  .tuile .val { font-size:22px; font-weight:700; margin-top:4px; font-variant-numeric:tabular-nums; }
+  .tuile .sous { font-size:12px; color:var(--doux); margin-top:2px; }
+  .colonnes { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:12px; }
+  section { background:var(--carte); border:1px solid var(--bord); border-radius:10px; padding:14px; }
+  section h2 { font-size:15px; margin:0 0 10px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  td, th { padding:7px 4px; border-bottom:1px solid var(--bord); text-align:left; }
+  th { font-size:12px; color:var(--doux); font-weight:600; }
+  td.n { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .vide { color:var(--doux); font-size:14px; padding:6px 0; }
+  .rouge { color:var(--rouge); } .vert { color:var(--vert); } .orange { color:var(--orange); }
+  .avis { background:#fff4e5; border:1px solid #f5c88a; color:#7a4100; border-radius:8px; padding:10px 12px; margin-bottom:12px; font-size:14px; }
+  .erreur { background:#fdecea; border:1px solid #f3b4ae; color:#8a1c14; border-radius:8px; padding:10px 12px; margin-bottom:12px; font-size:14px; }
+  #connexion { max-width:360px; margin:60px auto; background:var(--carte); border:1px solid var(--bord); border-radius:12px; padding:24px; }
+  #connexion h2 { margin:0 0 16px; font-size:18px; }
+  label { display:block; font-size:14px; margin:10px 0 4px; }
+  input { width:100%; padding:10px; font-size:16px; border:1px solid var(--bord); border-radius:8px; }
+  .principal { width:100%; margin-top:16px; padding:11px; font-size:16px; background:var(--bleu); color:#fff; border:0; border-radius:8px; cursor:pointer; }
+  .principal:disabled { opacity:.6; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Tableau de bord</h1>
+  <span id="qui"></span>
+  <button id="actualiser" hidden>Actualiser</button>
+  <button id="sortir" hidden>Se déconnecter</button>
+</header>
+
+<form id="connexion" hidden>
+  <h2>Connexion</h2>
+  <div id="erreurConnexion" class="erreur" hidden></div>
+  <label for="username">Nom d'utilisateur</label>
+  <input id="username" autocomplete="username" required>
+  <label for="motDePasse">Mot de passe</label>
+  <input id="motDePasse" type="password" autocomplete="current-password" required>
+  <button class="principal" id="btnConnexion" type="submit">Se connecter</button>
+</form>
+
+<main id="tableau" hidden>
+  <div class="maj" id="maj"></div>
+  <div id="erreur" class="erreur" hidden></div>
+  <div id="avisConflits" class="avis" hidden></div>
+
+  <div class="grille">
+    <div class="tuile"><div class="lib">Ventes aujourd'hui</div><div class="val" id="jourVentes">–</div><div class="sous" id="jourNombre"></div></div>
+    <div class="tuile"><div class="lib">Marge brute aujourd'hui</div><div class="val" id="jourBenefice">–</div><div class="sous" id="jourPanier"></div></div>
+    <div class="tuile"><div class="lib">Ventes du mois</div><div class="val" id="moisVentes">–</div><div class="sous" id="moisNombre"></div></div>
+    <div class="tuile"><div class="lib">Marge brute du mois</div><div class="val" id="moisBenefice">–</div></div>
+    <div class="tuile"><div class="lib">Crédit à encaisser</div><div class="val orange" id="creditReste">–</div><div class="sous" id="creditClients"></div></div>
+  </div>
+
+  <div class="colonnes">
+    <section>
+      <h2>Meilleurs produits du mois</h2>
+      <table><thead><tr><th>Produit</th><th style="text-align:right">Qté</th><th style="text-align:right">Ventes</th><th style="text-align:right">Marge</th></tr></thead>
+      <tbody id="meilleurs"></tbody></table>
+    </section>
+    <section>
+      <h2>Stock à surveiller</h2>
+      <table><thead><tr><th>Produit</th><th style="text-align:right">En stock</th><th>État</th></tr></thead>
+      <tbody id="alertes"></tbody></table>
+    </section>
+    <section>
+      <h2>Caisses</h2>
+      <table><thead><tr><th>Caisse</th><th>Dernier contact</th></tr></thead>
+      <tbody id="caisses"></tbody></table>
+    </section>
+  </div>
+</main>
+
+<script>
+"use strict";
+const CLE = "softvann_session";
+const $ = (id) => document.getElementById(id);
+const htg = (c) => (Number(c || 0) / 100).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " HTG";
+const qte = (m) => (Number(m || 0) / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 3 });
+const date = (iso) => iso ? new Date(iso).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) : "jamais";
+let minuteur = null;
+
+function session() { try { return JSON.parse(localStorage.getItem(CLE)); } catch { return null; } }
+function garderSession(s) { try { s ? localStorage.setItem(CLE, JSON.stringify(s)) : localStorage.removeItem(CLE); } catch {} }
+
+async function api(chemin, { methode = "GET", corps } = {}) {
+  const s = session();
+  const r = await fetch(chemin, {
+    method: methode,
+    headers: { "Content-Type": "application/json", ...(s ? { Authorization: "Bearer " + s.jeton } : {}) },
+    body: corps === undefined ? undefined : JSON.stringify(corps),
+  });
+  const json = await r.json().catch(() => ({ ok: false, erreur: { code: "RESEAU", message: "Réponse illisible." } }));
+  if (!json.ok) { const e = new Error(json.erreur.message); e.code = json.erreur.code; throw e; }
+  return json.data;
+}
+
+// Jour et mois dans le fuseau de ce téléphone ou ordinateur.
+function periodes() {
+  const m = new Date(), a = m.getFullYear(), mo = m.getMonth(), j = m.getDate();
+  return new URLSearchParams({
+    jourDebut: new Date(a, mo, j).toISOString(), jourFin: new Date(a, mo, j + 1).toISOString(),
+    moisDebut: new Date(a, mo, 1).toISOString(), moisFin: new Date(a, mo + 1, 1).toISOString(),
+  });
+}
+
+function ligne(cellules) {
+  const tr = document.createElement("tr");
+  for (const [texte, classe] of cellules) {
+    const td = document.createElement("td");
+    td.textContent = texte;
+    if (classe) td.className = classe;
+    tr.appendChild(td);
+  }
+  return tr;
+}
+
+function remplir(tbody, lignes, vide, colonnes) {
+  tbody.replaceChildren();
+  if (lignes.length === 0) {
+    const tr = document.createElement("tr"), td = document.createElement("td");
+    td.colSpan = colonnes; td.className = "vide"; td.textContent = vide;
+    tr.appendChild(td); tbody.appendChild(tr);
+    return;
+  }
+  lignes.forEach((l) => tbody.appendChild(l));
+}
+
+function afficher(t) {
+  $("jourVentes").textContent = htg(t.jour.ventesCentimes);
+  $("jourNombre").textContent = t.jour.nombreVentes + " vente(s)";
+  $("jourBenefice").textContent = htg(t.jour.beneficeCentimes);
+  $("jourPanier").textContent = "Panier moyen " + htg(t.jour.panierMoyenCentimes);
+  $("moisVentes").textContent = htg(t.mois.ventesCentimes);
+  $("moisNombre").textContent = t.mois.nombreVentes + " vente(s)";
+  $("moisBenefice").textContent = htg(t.mois.beneficeCentimes);
+  $("creditReste").textContent = htg(t.credit.resteCentimes);
+  $("creditClients").textContent = t.credit.clientsAvecSolde + " client(s) doivent de l'argent";
+
+  remplir($("meilleurs"), t.meilleursProduits.map((p) => ligne([
+    [p.nom || "?"], [qte(p.quantiteMilli), "n"], [htg(p.montantCentimes), "n"], [htg(p.margeCentimes), "n"],
+  ])), "Aucune vente ce mois.", 4);
+
+  remplir($("alertes"), t.alertesStock.map((a) => ligne([
+    [a.nom || "?"], [qte(a.quantiteMilli), "n"],
+    [a.etat === "RUPTURE" ? "Rupture" : "Faible", a.etat === "RUPTURE" ? "rouge" : "orange"],
+  ])), "Aucun produit sous son seuil.", 3);
+
+  const uneHeure = Date.now() - 3600 * 1000;
+  remplir($("caisses"), t.caisses.map((c) => ligne([
+    [c.nom], [date(c.derniereSynchro), c.derniereSynchro && Date.parse(c.derniereSynchro) > uneHeure ? "vert" : "rouge"],
+  ])), "Aucune caisse enregistrée.", 2);
+
+  $("avisConflits").hidden = !t.conflitsStock;
+  $("avisConflits").textContent = t.conflitsStock
+    ? `${t.conflitsStock} stock(s) de départ envoyé(s) par une 2e caisse ont été ignorés (le serveur avait déjà ces produits). Vérifiez ces produits à l'inventaire.`
+    : "";
+  $("maj").textContent = "Mis à jour le " + date(t.genereLe) + " · actualisation automatique chaque minute";
+}
+
+async function charger() {
+  $("actualiser").disabled = true;
+  try {
+    afficher(await api("/api/tableau-de-bord?" + periodes()));
+    $("erreur").hidden = true;
+  } catch (e) {
+    if (e.code === "SESSION_REQUISE") return montrerConnexion();
+    $("erreur").hidden = false;
+    $("erreur").textContent = "Impossible d'actualiser : " + (e.code ? e.message : "pas de connexion internet.") + " Les chiffres affichés sont les derniers reçus.";
+  } finally {
+    $("actualiser").disabled = false;
+  }
+}
+
+function montrerConnexion() {
+  garderSession(null);
+  clearInterval(minuteur);
+  $("tableau").hidden = true; $("actualiser").hidden = true; $("sortir").hidden = true; $("qui").textContent = "";
+  $("connexion").hidden = false;
+  $("username").focus();
+}
+
+function montrerTableau() {
+  const s = session();
+  $("connexion").hidden = true;
+  $("tableau").hidden = false; $("actualiser").hidden = false; $("sortir").hidden = false;
+  $("qui").textContent = s ? s.nom : "";
+  charger();
+  clearInterval(minuteur);
+  minuteur = setInterval(charger, 60000);
+}
+
+$("connexion").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  $("btnConnexion").disabled = true;
+  $("erreurConnexion").hidden = true;
+  try {
+    const s = await api("/api/connexion", { methode: "POST", corps: { username: $("username").value.trim(), motDePasse: $("motDePasse").value } });
+    garderSession(s);
+    $("motDePasse").value = "";
+    montrerTableau();
+  } catch (e) {
+    $("erreurConnexion").hidden = false;
+    $("erreurConnexion").textContent = e.code ? e.message : "Serveur injoignable.";
+  } finally {
+    $("btnConnexion").disabled = false;
+  }
+});
+$("actualiser").addEventListener("click", charger);
+$("sortir").addEventListener("click", async () => {
+  try { await api("/api/deconnexion", { methode: "POST", corps: {} }); } catch {}
+  montrerConnexion();
+});
+
+session() ? montrerTableau() : montrerConnexion();
+</script>
+</body>
+</html>

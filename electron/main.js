@@ -12,11 +12,13 @@ const { creerApi, METHODES } = require("./ipc");
 
 function enregistrerApi() {
     const db = ouvrirBase(path.join(app.getPath("userData"), "softvann.db"));
-    const { api } = creerApi(db);
+    const { api, synchro } = creerApi(db);
     for (const nom of METHODES) {
         ipcMain.handle(`pos:${nom}`, (_event, ...args) => api[nom](...args));
     }
-    app.on("will-quit", () => db.close());
+    // Envoi des ventes au serveur et lecture du stock du magasin, en arrière-plan.
+    synchro.demarrer();
+    app.on("will-quit", () => { synchro.arreter(); db.close(); });
 }
 
 function createWindow() {
