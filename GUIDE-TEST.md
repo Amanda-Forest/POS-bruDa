@@ -7,6 +7,18 @@ Durée : environ 45 minutes la première fois.
 
 ---
 
+## Méthode simple (sans taper de commandes)
+
+1. Double-clique **« Tester SOFT-VANN »** sur le bureau (ou `LANCER-TEST.bat` dans `Desktop\SOFT-VANN-test`).
+2. La première fois seulement, la fenêtre noire demande un nom d'utilisateur et un mot de passe :
+   c'est le compte du **tableau de bord en ligne**. Le mot de passe ne s'affiche pas quand tu le tapes, c'est normal.
+3. Trois choses s'ouvrent : la **caisse de test**, le **Bloc-notes** avec le jeton de la caisse, et le
+   **navigateur** sur le tableau de bord en ligne. Une fenêtre « Serveur SOFT-VANN » reste ouverte : ne la ferme pas.
+4. Dans la caisse : connexion `admin` / `admin123` (la première fois, elle demande un nouveau mot de passe).
+5. Fais ensuite les scénarios des étapes 5, 6 et 7 plus bas.
+
+---
+
 ## 0. Ce qu'il faut sur le PC
 
 | Logiciel | Version | Vérifier dans l'invite de commandes |
