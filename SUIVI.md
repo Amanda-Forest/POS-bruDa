@@ -76,6 +76,7 @@ Dernière mise à jour : 28/11/2026
 - Le bouton « APLIKE TAKS 10% » applique 10 % en dur ; si l'admin configure un autre taux, la base refusera la vente (écart de total) : à aligner.
 
 ## Engagement envers l'utilisateur
+- Guide de test pas à pas écrit le 30/11 : `GUIDE-TEST.md` (dépôt, branche serveur-python) et `/mnt/project-files/pos-vente/GUIDE-TEST.md`. À tenir à jour à chaque changement visible.
 - À la fin de l'implémentation complète : lui donner un guide pas à pas pour tester lui-même sur son PC Windows (installer, lancer, scénarios à essayer, quoi vérifier).
 
 ## Prochaine étape
